@@ -2,7 +2,7 @@
 //! Caller: cargo test -p relay-web --test integration.
 //! Dependencies: relay-web router, relay-core, tempfile, tower (oneshot), hmac and sha2 for the session cookie.
 //! Main functions: Test cases, relay builder, signed cookie helper.
-//! Side effects: Creates temporary SQLite files only.
+//! Side effects: Creates isolated PostgreSQL schemas.
 
 use axum::{
     body::{Body, to_bytes},
@@ -39,7 +39,8 @@ async fn relay_with(dir: &tempfile::TempDir) -> Relay {
     let midtrans = Channel::open(
         Provider::Midtrans,
         Mode::Sandbox,
-        &dir.path().join("midtrans-sandbox.sqlite3"),
+        &test_db(),
+        &test_prefix(dir),
         [7; 32],
         NoHeaders,
     )
@@ -49,7 +50,8 @@ async fn relay_with(dir: &tempfile::TempDir) -> Relay {
     let doku = Channel::open(
         Provider::Doku,
         Mode::Production,
-        &dir.path().join("doku-production.sqlite3"),
+        &test_db(),
+        &test_prefix(dir),
         [9; 32],
         NoHeaders,
     )
@@ -132,4 +134,19 @@ async fn unauthenticated_request_redirects_to_sign_in() {
     let (status, location, _) = get(relay, "/c/midtrans/sandbox/integration", None).await;
     assert_eq!(status, StatusCode::SEE_OTHER);
     assert_eq!(location.as_deref(), Some("/sign-in"));
+}
+
+fn test_db() -> String {
+    std::env::var("RELAY_TEST_DATABASE_URL")
+        .expect("Set RELAY_TEST_DATABASE_URL for PostgreSQL tests")
+}
+fn test_prefix(dir: &tempfile::TempDir) -> String {
+    let name = dir.path().file_name().unwrap().to_string_lossy();
+    format!(
+        "t_{}_",
+        name.as_bytes()
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect::<String>()
+    )
 }

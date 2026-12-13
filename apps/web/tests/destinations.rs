@@ -2,7 +2,7 @@
 //! Caller: cargo test -p relay-web --test destinations.
 //! Dependencies: relay-core, Axum, tempfile, tower.
 //! Main functions: destination form regression tests.
-//! Side effects: Creates a temporary SQLite database.
+//! Side effects: Creates a an isolated PostgreSQL schema.
 
 use axum::{
     Router,
@@ -57,7 +57,8 @@ async fn setup() -> Fixture {
     let channel = Channel::open(
         Provider::Midtrans,
         Mode::Sandbox,
-        &dir.path().join("test.sqlite"),
+        &test_db(),
+        &test_prefix(&dir),
         [7; 32],
         Forwarder,
     )
@@ -195,4 +196,19 @@ async fn unmatched_headers_rejected() {
             .0,
         StatusCode::BAD_REQUEST
     );
+}
+
+fn test_db() -> String {
+    std::env::var("RELAY_TEST_DATABASE_URL")
+        .expect("Set RELAY_TEST_DATABASE_URL for PostgreSQL tests")
+}
+fn test_prefix(dir: &tempfile::TempDir) -> String {
+    let name = dir.path().file_name().unwrap().to_string_lossy();
+    format!(
+        "t_{}_",
+        name.as_bytes()
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect::<String>()
+    )
 }

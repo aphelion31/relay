@@ -1,12 +1,12 @@
 //! Purpose: Read and validate process settings and shared environment helpers.
 //! Caller: lib.rs (from_env), routes/doku.rs and routes/midtrans.rs (channel keys).
 //! Dependencies: std::env, relay-core Settings.
-//! Main functions: settings, data_dir, optional, number, encryption_key.
-//! Side effects: Creates RELAY_DATA_DIR when missing.
+//! Main functions: settings, database, optional, number, encryption_key.
+//! Side effects: Reads process environment.
 
 use anyhow::{Context, Result, anyhow, bail};
 use relay_core::{Channel, Mode, Settings};
-use std::{env, path::PathBuf, time::Duration};
+use std::{env, time::Duration};
 
 /// A variable that is set and not empty.
 pub fn optional(name: &str) -> Option<String> {
@@ -33,10 +33,19 @@ pub fn encryption_key(name: &str, value: &str) -> Result<[u8; 32]> {
     Ok(key)
 }
 
-pub fn data_dir() -> Result<PathBuf> {
-    let dir = PathBuf::from(optional("RELAY_DATA_DIR").unwrap_or_else(|| "data".to_owned()));
-    std::fs::create_dir_all(&dir).context("Create RELAY_DATA_DIR")?;
-    Ok(dir)
+pub fn database() -> Result<(String, String)> {
+    let url = optional("DATABASE_URL").context("Set DATABASE_URL")?;
+    let prefix = optional("RELAY_DB_SCHEMA_PREFIX").unwrap_or_default();
+    if prefix.len() > 32
+        || !prefix
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
+    {
+        bail!(
+            "RELAY_DB_SCHEMA_PREFIX must contain at most 32 lowercase letters, digits or underscores"
+        );
+    }
+    Ok((url, prefix))
 }
 
 pub fn settings(channels: &[Channel]) -> Result<Settings> {

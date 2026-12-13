@@ -2,7 +2,7 @@
 //! Caller: cargo test -p relay-server.
 //! Dependencies: relay-server, relay-core, DOKU SNAP.
 //! Main functions: Integration tests for notifications and B2B.
-//! Side effects: Creates temporary SQLite databases.
+//! Side effects: Creates isolated PostgreSQL schemas.
 
 use axum::{
     Router,
@@ -41,7 +41,8 @@ async fn make_app(dir: &tempfile::TempDir) -> (Router, Doku, Vec<Channel>) {
         channels.push(
             doku.add_channel(
                 mode,
-                &dir.path().join(format!("{}.sqlite", mode.name())),
+                &test_db(),
+                &test_prefix(dir),
                 "merchant".into(),
                 key.into(),
                 encryption,
@@ -128,7 +129,8 @@ async fn dgpc_issues_b2b_token_and_requires_it_for_the_matching_mode() {
     let sandbox = doku
         .add_channel(
             Mode::Sandbox,
-            &dir.path().join("sandbox.sqlite"),
+            &test_db(),
+            &test_prefix(&dir),
             "merchant".into(),
             "sandbox-key".into(),
             [3; 32],
@@ -139,7 +141,8 @@ async fn dgpc_issues_b2b_token_and_requires_it_for_the_matching_mode() {
     let production = doku
         .add_channel(
             Mode::Production,
-            &dir.path().join("production.sqlite"),
+            &test_db(),
+            &test_prefix(&dir),
             "merchant".into(),
             "production-key".into(),
             [4; 32],
@@ -187,7 +190,8 @@ async fn dgpc_issues_b2b_token_and_requires_it_for_the_matching_mode() {
     let production = doku
         .add_channel(
             Mode::Production,
-            &dir.path().join("production.sqlite"),
+            &test_db(),
+            &test_prefix(&dir),
             "merchant".into(),
             "production-key".into(),
             [4; 32],
@@ -504,4 +508,19 @@ async fn webhook_responses_include_x_timestamp_and_snap_error_codes() {
     let invalid_bytes = to_bytes(invalid_res.into_body(), 1_000_000).await.unwrap();
     let invalid_json: Value = serde_json::from_slice(&invalid_bytes).unwrap();
     assert_eq!(invalid_json["responseCode"], "4002500");
+}
+
+fn test_db() -> String {
+    std::env::var("RELAY_TEST_DATABASE_URL")
+        .expect("Set RELAY_TEST_DATABASE_URL for PostgreSQL tests")
+}
+fn test_prefix(dir: &tempfile::TempDir) -> String {
+    let name = dir.path().file_name().unwrap().to_string_lossy();
+    format!(
+        "t_{}_",
+        name.as_bytes()
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect::<String>()
+    )
 }

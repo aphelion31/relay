@@ -17,9 +17,9 @@ const BODY_LIMIT: usize = 256 * 1024;
 
 /// Builds the relay and its router from environment variables.
 pub async fn from_env() -> Result<(Relay, Router)> {
-    let data_dir = config::data_dir()?;
-    let (doku, mut channels) = Doku::from_env(&data_dir).await?;
-    let (midtrans, more) = Midtrans::from_env(&data_dir).await?;
+    let (database_url, schema_prefix) = config::database()?;
+    let (doku, mut channels) = Doku::from_env(&database_url, &schema_prefix).await?;
+    let (midtrans, more) = Midtrans::from_env(&database_url, &schema_prefix).await?;
     channels.extend(more);
     if channels.is_empty() {
         bail!("Configure at least one channel: DOKU_* or MIDTRANS_* for sandbox or production");

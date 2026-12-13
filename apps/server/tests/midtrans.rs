@@ -2,7 +2,7 @@
 //! Caller: cargo test -p relay-server.
 //! Dependencies: axum, tower, tempfile, sha2, relay-server.
 //! Main functions: webhook_flow, configuration_validation.
-//! Side effects: Creates temporary SQLite databases.
+//! Side effects: Creates isolated PostgreSQL schemas.
 
 use axum::{
     Router,
@@ -47,7 +47,8 @@ async fn request(app: &Router, method: &str, path: &str, body: &str) -> (StatusC
 async fn webhook_flow() {
     let dir = tempfile::tempdir().unwrap();
     let (midtrans, channels) = Midtrans::open(
-        dir.path(),
+        &test_db(),
+        &test_prefix(&dir),
         [
             (Mode::Sandbox, "sandbox".into(), [1; 32]),
             (Mode::Production, "production".into(), [2; 32]),
@@ -132,7 +133,8 @@ async fn configuration_validation() {
     let dir = tempfile::tempdir().unwrap();
     assert!(
         Midtrans::open(
-            dir.path(),
+            &test_db(),
+            &test_prefix(&dir),
             [
                 (Mode::Sandbox, "same".into(), [1; 32]),
                 (Mode::Production, "same".into(), [2; 32])
@@ -143,7 +145,8 @@ async fn configuration_validation() {
     );
     assert!(
         Midtrans::open(
-            dir.path(),
+            &test_db(),
+            &test_prefix(&dir),
             [
                 (Mode::Sandbox, "one".into(), [1; 32]),
                 (Mode::Production, "two".into(), [1; 32])
@@ -152,4 +155,19 @@ async fn configuration_validation() {
         .await
         .is_err()
     );
+}
+
+fn test_db() -> String {
+    std::env::var("RELAY_TEST_DATABASE_URL")
+        .expect("Set RELAY_TEST_DATABASE_URL for PostgreSQL tests")
+}
+fn test_prefix(dir: &tempfile::TempDir) -> String {
+    let name = dir.path().file_name().unwrap().to_string_lossy();
+    format!(
+        "t_{}_",
+        name.as_bytes()
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect::<String>()
+    )
 }

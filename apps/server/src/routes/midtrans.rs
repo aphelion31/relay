@@ -14,7 +14,6 @@ use axum::{
 };
 use relay_core::{Channel, Forward, Incoming, Job, Mode, Provider, Relay};
 use serde_json::json;
-use std::path::Path;
 
 #[derive(Clone, Default)]
 pub struct Midtrans {
@@ -22,7 +21,7 @@ pub struct Midtrans {
 }
 
 impl Midtrans {
-    pub async fn from_env(data_dir: &Path) -> Result<(Self, Vec<Channel>)> {
+    pub async fn from_env(database_url: &str, schema_prefix: &str) -> Result<(Self, Vec<Channel>)> {
         let mut configs = Vec::new();
         for mode in [Mode::Production, Mode::Sandbox] {
             let prefix = format!("MIDTRANS_{}", mode.name().to_uppercase());
@@ -41,11 +40,12 @@ impl Midtrans {
                 _ => bail!("{prefix} requires both SERVER_KEY and ENCRYPTION_KEY"),
             }
         }
-        Self::open(data_dir, configs).await
+        Self::open(database_url, schema_prefix, configs).await
     }
 
     pub async fn open(
-        data_dir: &Path,
+        database_url: &str,
+        schema_prefix: &str,
         configs: impl IntoIterator<Item = (Mode, String, [u8; 32])>,
     ) -> Result<(Self, Vec<Channel>)> {
         let configs: Vec<_> = configs.into_iter().collect();
@@ -67,7 +67,8 @@ impl Midtrans {
                 Channel::open(
                     Provider::Midtrans,
                     mode,
-                    &data_dir.join(format!("midtrans-{}.sqlite3", mode.name())),
+                    database_url,
+                    schema_prefix,
                     encryption,
                     MidtransForward,
                 )

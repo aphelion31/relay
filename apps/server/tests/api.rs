@@ -2,7 +2,7 @@
 //! Caller: cargo test -p relay-server.
 //! Dependencies: axum, relay-core, relay-server, tempfile, tower, sha2.
 //! Main functions: authentication, destinations, events, limits_and_health, sigterm.
-//! Side effects: Creates temporary SQLite files and starts a temporary server process.
+//! Side effects: Creates isolated PostgreSQL schemas and starts a temporary server process.
 
 use axum::{
     Router,
@@ -18,10 +18,14 @@ use tower::ServiceExt;
 const TOKEN: &str = "01234567890123456789012345678901";
 const BASE: &str = "/api/midtrans/sandbox";
 
-async fn app(dir: &std::path::Path) -> Router {
-    let (midtrans, channels) = Midtrans::open(dir, [(Mode::Sandbox, "secret".into(), [1; 32])])
-        .await
-        .unwrap();
+async fn app(dir: &tempfile::TempDir) -> Router {
+    let (midtrans, channels) = Midtrans::open(
+        &test_db(),
+        &test_prefix(dir),
+        [(Mode::Sandbox, "secret".into(), [1; 32])],
+    )
+    .await
+    .unwrap();
     let relay = Relay::new(Settings::new(TOKEN, "https://example.com".into()), channels);
     relay_server::router(relay, Doku::default(), midtrans)
 }
@@ -74,7 +78,7 @@ fn payload(order: &str) -> String {
 #[tokio::test]
 async fn authentication_and_unknown_channels() {
     let dir = tempfile::tempdir().unwrap();
-    let app = app(dir.path()).await;
+    let app = app(&dir).await;
     for (method, path) in [
         ("GET", "/api/channels"),
         ("GET", "/api/midtrans/sandbox/destinations"),
@@ -119,7 +123,7 @@ async fn authentication_and_unknown_channels() {
 #[tokio::test]
 async fn destinations() {
     let dir = tempfile::tempdir().unwrap();
-    let app = app(dir.path()).await;
+    let app = app(&dir).await;
     let path = format!("{BASE}/destinations");
     for url in [
         "http://example.com",
@@ -180,7 +184,7 @@ async fn destinations() {
 #[tokio::test]
 async fn events() {
     let dir = tempfile::tempdir().unwrap();
-    let app = app(dir.path()).await;
+    let app = app(&dir).await;
     let destinations = format!("{BASE}/destinations");
     let (_, body) = admin(
         &app,
@@ -279,7 +283,7 @@ async fn events() {
 #[tokio::test]
 async fn limits_and_health() {
     let dir = tempfile::tempdir().unwrap();
-    let app = app(dir.path()).await;
+    let app = app(&dir).await;
     assert_eq!(
         call(&app, "GET", "/health", None, "").await.0,
         StatusCode::NO_CONTENT
@@ -317,7 +321,8 @@ fn sigterm_shuts_down_server() {
         .current_dir(dir.path())
         .env("RELAY_ADMIN_TOKEN", TOKEN)
         .env("RELAY_BIND", format!("127.0.0.1:{port}"))
-        .env("RELAY_DATA_DIR", dir.path())
+        .env("DATABASE_URL", test_db())
+        .env("RELAY_DB_SCHEMA_PREFIX", test_prefix(&dir))
         .env("MIDTRANS_SANDBOX_SERVER_KEY", "secret")
         .env("MIDTRANS_SANDBOX_ENCRYPTION_KEY", "01".repeat(32))
         .stdout(Stdio::null())
@@ -353,4 +358,19 @@ fn sigterm_shuts_down_server() {
         }
         thread::sleep(Duration::from_millis(25));
     }
+}
+
+fn test_db() -> String {
+    std::env::var("RELAY_TEST_DATABASE_URL")
+        .expect("Set RELAY_TEST_DATABASE_URL for PostgreSQL tests")
+}
+fn test_prefix(dir: &tempfile::TempDir) -> String {
+    let name = dir.path().file_name().unwrap().to_string_lossy();
+    format!(
+        "t_{}_",
+        name.as_bytes()
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect::<String>()
+    )
 }

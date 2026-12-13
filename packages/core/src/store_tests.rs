@@ -1,8 +1,8 @@
 //! Purpose: Store behaviour under restarts, retries, destination changes, search and deletion.
 //! Caller: cargo test.
-//! Dependencies: tempfile SQLite databases.
+//! Dependencies: isolated PostgreSQL schemas.
 //! Main functions: Tests only.
-//! Side effects: Temporary files.
+//! Side effects: Creates isolated PostgreSQL schemas.
 
 use super::*;
 use serde_json::json;
@@ -44,16 +44,30 @@ async fn create(store: &Store, name: &str) -> Destination {
 }
 
 #[tokio::test]
+async fn concurrent_workers_claim_distinct_deliveries() {
+    let folder = tempfile::tempdir().unwrap();
+    let schema = test_schema(&folder);
+    let first = Store::open(&test_db(), &schema).await.unwrap();
+    let second = Store::open(&test_db(), &schema).await.unwrap();
+    create(&first, "one").await;
+    create(&first, "two").await;
+    first.accept(&notification(), b"{}").await.unwrap();
+    let (left, right) = tokio::join!(first.claim(60, 4), second.claim(60, 4));
+    assert_ne!(left.unwrap().unwrap().id, right.unwrap().unwrap().id);
+    assert!(first.claim(60, 4).await.unwrap().is_none());
+}
+
+#[tokio::test]
 async fn restart_recovers_expired_lease_without_allowing_stale_completion() {
     let folder = tempfile::tempdir().unwrap();
-    let path = folder.path().join("events.sqlite");
-    let first = Store::open(&path).await.unwrap();
+    let path = test_schema(&folder);
+    let first = Store::open(&test_db(), &path).await.unwrap();
     create(&first, "billing").await;
     first.accept(&notification(), b"{}").await.unwrap();
     let expired = first.claim(0, 4).await.unwrap().unwrap();
     first.pool.close().await;
 
-    let restarted = Store::open(&path).await.unwrap();
+    let restarted = Store::open(&test_db(), &path).await.unwrap();
     let recovered = restarted.claim(60, 4).await.unwrap().unwrap();
     assert_eq!(expired.id, recovered.id);
     assert_ne!(expired.lease_id, recovered.lease_id);
@@ -79,7 +93,7 @@ async fn restart_recovers_expired_lease_without_allowing_stale_completion() {
 #[tokio::test]
 async fn retry_targets_the_failed_job_and_preserves_its_destination_revision() {
     let folder = tempfile::tempdir().unwrap();
-    let store = Store::open(&folder.path().join("events.sqlite"))
+    let store = Store::open(&test_db(), &test_schema(&folder))
         .await
         .unwrap();
     let left = create(&store, "one").await;
@@ -130,7 +144,7 @@ async fn retry_targets_the_failed_job_and_preserves_its_destination_revision() {
 #[tokio::test]
 async fn disabling_while_in_flight_prevents_retry_after_reactivation() {
     let folder = tempfile::tempdir().unwrap();
-    let store = Store::open(&folder.path().join("events.sqlite"))
+    let store = Store::open(&test_db(), &test_schema(&folder))
         .await
         .unwrap();
     let site = create(&store, "billing").await;
@@ -166,7 +180,7 @@ async fn disabling_while_in_flight_prevents_retry_after_reactivation() {
 #[tokio::test]
 async fn search_matches_literally_and_repeats_are_recorded_once() {
     let folder = tempfile::tempdir().unwrap();
-    let store = Store::open(&folder.path().join("events.sqlite"))
+    let store = Store::open(&test_db(), &test_schema(&folder))
         .await
         .unwrap();
     assert!(
@@ -204,7 +218,7 @@ async fn search_matches_literally_and_repeats_are_recorded_once() {
 #[tokio::test]
 async fn deletion_spares_events_with_active_deliveries() {
     let folder = tempfile::tempdir().unwrap();
-    let store = Store::open(&folder.path().join("events.sqlite"))
+    let store = Store::open(&test_db(), &test_schema(&folder))
         .await
         .unwrap();
     store
@@ -232,4 +246,22 @@ async fn deletion_spares_events_with_active_deliveries() {
         .unwrap();
     assert!(store.delete_event(&busy.id).await.unwrap());
     assert!(store.event(&busy.id).await.unwrap().is_none());
+}
+
+fn test_db() -> String {
+    std::env::var("RELAY_TEST_DATABASE_URL")
+        .expect("Set RELAY_TEST_DATABASE_URL for PostgreSQL tests")
+}
+fn test_schema(dir: &tempfile::TempDir) -> String {
+    format!(
+        "t_{}_core",
+        dir.path()
+            .file_name()
+            .unwrap()
+            .to_string_lossy()
+            .as_bytes()
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect::<String>()
+    )
 }

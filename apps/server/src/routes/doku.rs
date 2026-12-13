@@ -20,7 +20,7 @@ use axum::{
 use relay_core::{Channel, Forward, Incoming, Job, Mode, Provider, Relay};
 use relay_doku::{self as snap, Profile};
 use serde_json::{Value, json};
-use std::{collections::BTreeMap, path::Path as FsPath, sync::Arc};
+use std::{collections::BTreeMap, sync::Arc};
 
 const VA_PATH: &str = "/v1/transfer-va/payment";
 const VA_V11_PATH: &str = "/v1.1/transfer-va/payment";
@@ -54,10 +54,12 @@ pub struct B2bKeys<'a> {
 }
 
 impl Doku {
+    #[allow(clippy::too_many_arguments)]
     pub async fn add_channel(
         &mut self,
         mode: Mode,
-        path: &FsPath,
+        database_url: &str,
+        schema_prefix: &str,
         partner_id: String,
         secret: String,
         key: [u8; 32],
@@ -100,9 +102,16 @@ impl Doku {
             partner_id: partner_id.clone(),
             secret: secret.clone(),
         };
-        let channel = Channel::open(Provider::Doku, mode, path, key, forward)
-            .await?
-            .with_endpoints(endpoints);
+        let channel = Channel::open(
+            Provider::Doku,
+            mode,
+            database_url,
+            schema_prefix,
+            key,
+            forward,
+        )
+        .await?
+        .with_endpoints(endpoints);
         self.environments.insert(
             mode,
             Environment {
@@ -113,7 +122,7 @@ impl Doku {
         );
         Ok(channel)
     }
-    pub async fn from_env(data_dir: &FsPath) -> Result<(Self, Vec<Channel>)> {
+    pub async fn from_env(database_url: &str, schema_prefix: &str) -> Result<(Self, Vec<Channel>)> {
         let mut doku = Self::default();
         let mut channels = Vec::new();
         let mut previous: Option<([u8; 32], String)> = None;
@@ -165,7 +174,8 @@ impl Doku {
             channels.push(
                 doku.add_channel(
                     mode,
-                    &data_dir.join(format!("doku-{}.sqlite3", mode.name())),
+                    database_url,
+                    schema_prefix,
                     partner,
                     secret,
                     key,

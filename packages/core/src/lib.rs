@@ -1,8 +1,8 @@
 //! Purpose: Provider-agnostic relay engine shared by the server and the dashboard.
 //! Caller: apps/server (composition, webhooks, JSON API) and apps/web (HTMX pages).
-//! Dependencies: store (SQLite), target (destination credentials and SSRF guard), worker (delivery loop).
+//! Dependencies: store (PostgreSQL), target (destination credentials and SSRF guard), worker (delivery loop).
 //! Main functions: Relay, Channel, Settings, Incoming, Forward.
-//! Side effects: Opens SQLite files; spawn_workers starts background delivery tasks.
+//! Side effects: Opens PostgreSQL schemas; spawn_workers starts background delivery tasks.
 
 mod store;
 mod target;
@@ -10,7 +10,7 @@ mod worker;
 
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
-use std::{collections::BTreeMap, path::Path, sync::Arc, time::Duration};
+use std::{collections::BTreeMap, sync::Arc, time::Duration};
 use subtle::ConstantTimeEq;
 
 pub use store::{
@@ -122,14 +122,19 @@ impl Channel {
     pub async fn open(
         provider: Provider,
         mode: Mode,
-        path: &Path,
+        database_url: &str,
+        schema_prefix: &str,
         encryption_key: [u8; 32],
         forward: impl Forward,
     ) -> Result<Self> {
         Ok(Self {
             provider,
             mode,
-            store: Store::open(path).await?,
+            store: Store::open(
+                database_url,
+                &format!("{schema_prefix}{}_{}", provider.name(), mode.name()),
+            )
+            .await?,
             encryption_key,
             forward: Arc::new(forward),
             endpoints: Arc::new([]),

@@ -34,7 +34,18 @@ async fn destination_receives_original_body_and_its_combined_authentication() {
     let relay = Channel::open(
         Provider::Midtrans,
         Mode::Sandbox,
-        &temp.path().join("relay.sqlite"),
+        &std::env::var("RELAY_TEST_DATABASE_URL").expect("Set RELAY_TEST_DATABASE_URL"),
+        &format!(
+            "t_{}_",
+            temp.path()
+                .file_name()
+                .unwrap()
+                .to_string_lossy()
+                .as_bytes()
+                .iter()
+                .map(|b| format!("{b:02x}"))
+                .collect::<String>()
+        ),
         [2; 32],
         Stamp,
     )

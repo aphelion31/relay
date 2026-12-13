@@ -1,6 +1,6 @@
 //! Purpose: Verify dashboard authentication, security and activity rendering.
 //! Caller: cargo test -p relay-web.
-//! Dependencies: Axum, relay-core and temporary SQLite files.
+//! Dependencies: Axum, relay-core and isolated PostgreSQL schemas.
 //! Main functions: Dashboard integration tests.
 //! Side effects: Creates temporary databases.
 use axum::{
@@ -21,7 +21,8 @@ async fn setup() -> (tempfile::TempDir, axum::Router) {
     let channel = Channel::open(
         Provider::Midtrans,
         Mode::Sandbox,
-        &dir.path().join("db.sqlite"),
+        &test_db(),
+        &test_prefix(&dir),
         [7; 32],
         NoHeaders,
     )
@@ -210,4 +211,19 @@ async fn static_assets_have_immutable_cache_and_types() {
                 .contains("immutable")
         );
     }
+}
+
+fn test_db() -> String {
+    std::env::var("RELAY_TEST_DATABASE_URL")
+        .expect("Set RELAY_TEST_DATABASE_URL for PostgreSQL tests")
+}
+fn test_prefix(dir: &tempfile::TempDir) -> String {
+    let name = dir.path().file_name().unwrap().to_string_lossy();
+    format!(
+        "t_{}_",
+        name.as_bytes()
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect::<String>()
+    )
 }

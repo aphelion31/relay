@@ -3,7 +3,7 @@
 # Caller: Developers running scripts/smoke.sh [path-to-relay-binary].
 # Dependencies: bash, curl, openssl, python3 and a built relay binary.
 # Main functions: HTTP assertions for channels, notifications and dashboard authentication.
-# Side effects: Starts a local relay and removes its temporary database on exit.
+# Side effects: Starts a local relay and leaves isolated PostgreSQL schemas intact.
 set -euo pipefail
 binary=${1:-target/debug/relay}
 [[ -x "$binary" ]] || { echo 'FAIL: relay binary missing or not executable' >&2; exit 1; }
@@ -20,7 +20,9 @@ fail() { echo "FAIL: $1" >&2; exit 1; }
 pass() { echo "PASS: $1"; }
 port=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1]); s.close()')
 export RELAY_ADMIN_TOKEN=$(openssl rand -hex 32)
-export RELAY_BIND="127.0.0.1:$port" RELAY_PUBLIC_URL="http://127.0.0.1:$port" RELAY_DATA_DIR="$tmp"
+export RELAY_BIND="127.0.0.1:$port" RELAY_PUBLIC_URL="http://127.0.0.1:$port"
+export DATABASE_URL="${RELAY_TEST_DATABASE_URL:?Set RELAY_TEST_DATABASE_URL}"
+export RELAY_DB_SCHEMA_PREFIX="t_$(openssl rand -hex 8)_"
 export MIDTRANS_SANDBOX_SERVER_KEY=$(openssl rand -hex 32)
 export MIDTRANS_SANDBOX_ENCRYPTION_KEY=$(openssl rand -hex 32)
 export DOKU_SANDBOX_CLIENT_ID=$(openssl rand -hex 32)
@@ -28,7 +30,7 @@ export DOKU_SANDBOX_SECRET_KEY=$(openssl rand -hex 32)
 export DOKU_SANDBOX_ENCRYPTION_KEY=$(openssl rand -hex 32)
 # Ignore inherited production settings and never print server logs or credentials.
 cd "$tmp"
-env -i PATH="$PATH" HOME="${HOME:-/}" RELAY_ADMIN_TOKEN="$RELAY_ADMIN_TOKEN" RELAY_BIND="$RELAY_BIND" RELAY_PUBLIC_URL="$RELAY_PUBLIC_URL" RELAY_DATA_DIR="$RELAY_DATA_DIR" MIDTRANS_SANDBOX_SERVER_KEY="$MIDTRANS_SANDBOX_SERVER_KEY" MIDTRANS_SANDBOX_ENCRYPTION_KEY="$MIDTRANS_SANDBOX_ENCRYPTION_KEY" DOKU_SANDBOX_CLIENT_ID="$DOKU_SANDBOX_CLIENT_ID" DOKU_SANDBOX_SECRET_KEY="$DOKU_SANDBOX_SECRET_KEY" DOKU_SANDBOX_ENCRYPTION_KEY="$DOKU_SANDBOX_ENCRYPTION_KEY" "$binary" >"$tmp/server.log" 2>&1 &
+env -i PATH="$PATH" HOME="${HOME:-/}" RELAY_ADMIN_TOKEN="$RELAY_ADMIN_TOKEN" RELAY_BIND="$RELAY_BIND" RELAY_PUBLIC_URL="$RELAY_PUBLIC_URL" DATABASE_URL="$DATABASE_URL" RELAY_DB_SCHEMA_PREFIX="$RELAY_DB_SCHEMA_PREFIX" MIDTRANS_SANDBOX_SERVER_KEY="$MIDTRANS_SANDBOX_SERVER_KEY" MIDTRANS_SANDBOX_ENCRYPTION_KEY="$MIDTRANS_SANDBOX_ENCRYPTION_KEY" DOKU_SANDBOX_CLIENT_ID="$DOKU_SANDBOX_CLIENT_ID" DOKU_SANDBOX_SECRET_KEY="$DOKU_SANDBOX_SECRET_KEY" DOKU_SANDBOX_ENCRYPTION_KEY="$DOKU_SANDBOX_ENCRYPTION_KEY" "$binary" >"$tmp/server.log" 2>&1 &
 pid=$!
 base="http://127.0.0.1:$port"
 for _ in {1..100}; do

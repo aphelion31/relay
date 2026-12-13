@@ -1,8 +1,8 @@
-//! Purpose: SQLite persistence of one channel: destinations, events and the delivery queue.
+//! Purpose: PostgreSQL persistence of one channel: destinations, events and the delivery queue.
 //! Caller: Channel (lib.rs), worker.rs, apps/server JSON API, apps/web pages.
-//! Dependencies: sqlx SQLite, schema.sql, target.rs (sealed credentials).
+//! Dependencies: sqlx PostgreSQL, schema.sql, target.rs (sealed credentials).
 //! Main functions: accept, events, event, claim, finish, retry, delete_event, maintain, save_destination.
-//! Side effects: Reads and writes the channel database file.
+//! Side effects: Reads and writes the channel database schema.
 
 use crate::{
     Incoming,
@@ -10,16 +10,12 @@ use crate::{
 };
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
-use sqlx::{
-    FromRow, Sqlite, SqlitePool, Transaction,
-    sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions, SqliteSynchronous},
-};
-use std::{path::Path, time::Duration};
+use sqlx::{FromRow, PgPool, Postgres, Transaction, postgres::PgPoolOptions};
 use uuid::Uuid;
 
 #[derive(Clone)]
 pub struct Store {
-    pool: SqlitePool,
+    pool: PgPool,
 }
 
 #[derive(Serialize)]
@@ -148,41 +144,47 @@ const DESTINATION_QUERY: &str = "SELECT d.id, v.name, v.url, d.active, v.has_bea
     FROM destinations d JOIN destination_versions v ON v.destination_id = d.id AND v.revision = d.revision";
 
 impl Store {
-    pub(crate) async fn open(path: &Path) -> Result<Self> {
-        let options = SqliteConnectOptions::new()
-            .filename(path)
-            .create_if_missing(true)
-            .foreign_keys(true)
-            .journal_mode(SqliteJournalMode::Wal)
-            .synchronous(SqliteSynchronous::Full)
-            .busy_timeout(Duration::from_secs(5));
-        let pool = SqlitePoolOptions::new()
-            .max_connections(6)
-            .connect_with(options)
+    pub(crate) async fn open(url: &str, schema: &str) -> Result<Self> {
+        anyhow::ensure!(
+            !schema.is_empty()
+                && schema.len() <= 63
+                && schema
+                    .bytes()
+                    .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_'),
+            "Invalid database schema"
+        );
+        let schema = schema.to_owned();
+        let connection_schema = schema.clone();
+        let pool = PgPoolOptions::new()
+            .max_connections(5)
+            .after_connect(move |conn, _| {
+                let schema = connection_schema.clone();
+                Box::pin(async move {
+                    sqlx::query(&format!("SET search_path TO \"{schema}\""))
+                        .execute(&mut *conn)
+                        .await?;
+                    Ok(())
+                })
+            })
+            .connect(url)
             .await?;
-        let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
+        let mut tx = pool.begin().await?;
+        sqlx::query("SELECT pg_advisory_xact_lock(hashtext($1))")
+            .bind(&schema)
+            .execute(&mut *tx)
+            .await?;
+        sqlx::query(&format!("CREATE SCHEMA IF NOT EXISTS \"{schema}\""))
+            .execute(&mut *tx)
+            .await?;
         sqlx::raw_sql(include_str!("schema.sql"))
             .execute(&mut *tx)
             .await?;
-        let columns: Vec<String> =
-            sqlx::query_scalar("SELECT name FROM pragma_table_info('events')")
-                .fetch_all(&mut *tx)
-                .await?;
-        for (column, statement) in [
-            ("amount", "ALTER TABLE events ADD COLUMN amount TEXT"),
-            ("customer", "ALTER TABLE events ADD COLUMN customer TEXT"),
-        ] {
-            if !columns.iter().any(|name| name == column) {
-                sqlx::query(statement).execute(&mut *tx).await?;
-            }
-        }
         tx.commit().await?;
         Ok(Self { pool })
     }
 
     pub async fn destinations(&self) -> Result<Vec<Destination>> {
-        let query =
-            format!("{DESTINATION_QUERY} ORDER BY d.active DESC, v.name COLLATE NOCASE, d.id");
+        let query = format!("{DESTINATION_QUERY} ORDER BY d.active DESC, LOWER(v.name), d.id");
         sqlx::query_as::<_, DestinationRow>(&query)
             .fetch_all(&self.pool)
             .await?
@@ -201,20 +203,22 @@ impl Store {
         let (id, revision, previous) = match id {
             Some(id) => {
                 let revision: i64 = sqlx::query_scalar(
-                    "UPDATE destinations SET revision = revision + 1 WHERE id = ? RETURNING revision"
+                    "UPDATE destinations SET revision = revision + 1 WHERE id = $1 RETURNING revision"
                 ).bind(&id).fetch_optional(&mut *tx).await?.ok_or(SaveError::Missing)?;
                 let sealed: Vec<u8> = sqlx::query_scalar(
-                    "SELECT credentials FROM destination_versions WHERE destination_id = ? AND revision = ?"
+                    "SELECT credentials FROM destination_versions WHERE destination_id = $1 AND revision = $2"
                 ).bind(&id).bind(revision - 1).fetch_one(&mut *tx).await?;
                 let credentials = Credentials::open(&sealed, key, &id)?;
                 (id, revision, credentials)
             }
             None => {
                 let id = Uuid::new_v4().to_string();
-                sqlx::query("INSERT INTO destinations (id, active, revision) VALUES (?, 0, 1)")
-                    .bind(&id)
-                    .execute(&mut *tx)
-                    .await?;
+                sqlx::query(
+                    "INSERT INTO destinations (id, active, revision) VALUES ($1, FALSE, 1)",
+                )
+                .bind(&id)
+                .execute(&mut *tx)
+                .await?;
                 (id, 1, Credentials::default())
             }
         };
@@ -228,7 +232,7 @@ impl Store {
             .collect();
         let names_json = serde_json::to_string(&header_names).map_err(anyhow::Error::from)?;
         let ciphertext = credentials.seal(key, &id)?;
-        sqlx::query("INSERT INTO destination_versions VALUES (?, ?, ?, ?, ?, ?, ?)")
+        sqlx::query("INSERT INTO destination_versions VALUES ($1, $2, $3, $4, $5, $6, $7)")
             .bind(&id)
             .bind(revision)
             .bind(&name)
@@ -238,17 +242,17 @@ impl Store {
             .bind(names_json)
             .execute(&mut *tx)
             .await?;
-        sqlx::query("UPDATE destinations SET active = ? WHERE id = ?")
+        sqlx::query("UPDATE destinations SET active = $1 WHERE id = $2")
             .bind(active)
             .bind(&id)
             .execute(&mut *tx)
             .await?;
         if !active {
             sqlx::query("UPDATE deliveries
-                SET cancel_after_attempt = 1,
-                    outcome = CASE WHEN state = 'queued' OR lease_until <= ?1 THEN 'destination_disabled' ELSE outcome END,
-                    state = CASE WHEN state = 'queued' OR lease_until <= ?1 THEN 'canceled' ELSE state END
-                WHERE destination_id = ?2 AND state IN ('queued', 'sending')")
+                SET cancel_after_attempt = TRUE,
+                    outcome = CASE WHEN state = 'queued' OR lease_until <= $1 THEN 'destination_disabled' ELSE outcome END,
+                    state = CASE WHEN state = 'queued' OR lease_until <= $1 THEN 'canceled' ELSE state END
+                WHERE destination_id = $2 AND state IN ('queued', 'sending')")
                 .bind(now()).bind(&id).execute(&mut *tx).await?;
         }
         tx.commit().await?;
@@ -268,7 +272,7 @@ impl Store {
         let timestamp = now();
         let inserted = sqlx::query(
             "INSERT INTO events (id, profile, event_identity, external_id, reference, payment_status, amount, customer, received_at, body)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (profile, event_identity) DO NOTHING"
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) ON CONFLICT (profile, event_identity) DO NOTHING"
         ).bind(&event_id).bind(&incoming.profile).bind(&incoming.identity)
             .bind(&incoming.external_id).bind(&incoming.reference).bind(&incoming.status)
             .bind(&incoming.amount).bind(&incoming.customer)
@@ -281,13 +285,13 @@ impl Store {
     }
 
     async fn enqueue_targets(
-        tx: &mut Transaction<'_, Sqlite>,
+        tx: &mut Transaction<'_, Postgres>,
         event: &str,
         timestamp: i64,
     ) -> Result<()> {
         sqlx::query(
             "INSERT INTO deliveries (id, event_id, destination_id, revision, state, due_at)
-             SELECT lower(hex(randomblob(16))), ?, id, revision, 'queued', ? FROM destinations WHERE active = 1"
+             SELECT gen_random_uuid()::text, $1, id, revision, 'queued', $2 FROM destinations WHERE active = TRUE"
         ).bind(event).bind(timestamp).execute(&mut **tx).await?;
         Ok(())
     }
@@ -309,12 +313,12 @@ impl Store {
         let mut tx = self.pool.begin().await?;
         let mut events = sqlx::query_as::<_, Event>(
             "SELECT id, profile, external_id, reference, payment_status, amount, customer, received_at FROM events e
-             WHERE (?1 IS NULL OR EXISTS (SELECT 1 FROM deliveries d WHERE d.event_id = e.id AND d.state = ?1))
-               AND (?2 IS NULL OR profile = ?2)
-               AND (?3 IS NULL OR reference LIKE ?3 ESCAPE '\\' OR external_id LIKE ?3 ESCAPE '\\' OR customer LIKE ?3 ESCAPE '\\')
-             ORDER BY received_at DESC, id DESC LIMIT ?4 OFFSET ?5"
+             WHERE ($1::text IS NULL OR EXISTS (SELECT 1 FROM deliveries d WHERE d.event_id = e.id AND d.state = $1))
+               AND ($2::text IS NULL OR profile = $2)
+               AND ($3::text IS NULL OR reference ILIKE $3 ESCAPE '\\' OR external_id ILIKE $3 ESCAPE '\\' OR customer ILIKE $3 ESCAPE '\\')
+             ORDER BY received_at DESC, id DESC LIMIT $4 OFFSET $5"
         ).bind(&query.status).bind(&query.profile).bind(search)
-            .bind(PAGE_SIZE + 1).bind(query.offset).fetch_all(&mut *tx).await?;
+            .bind(i64::from(PAGE_SIZE + 1)).bind(i64::from(query.offset)).fetch_all(&mut *tx).await?;
         for event in &mut events {
             event.deliveries = Self::deliveries(&mut tx, &event.id).await?;
         }
@@ -326,12 +330,12 @@ impl Store {
     pub async fn event(&self, id: &str) -> Result<Option<EventDetail>> {
         let mut tx = self.pool.begin().await?;
         let Some(mut event) = sqlx::query_as::<_, Event>(
-            "SELECT id, profile, external_id, reference, payment_status, amount, customer, received_at FROM events WHERE id = ?"
+            "SELECT id, profile, external_id, reference, payment_status, amount, customer, received_at FROM events WHERE id = $1"
         ).bind(id).fetch_optional(&mut *tx).await? else {
             return Ok(None);
         };
         event.deliveries = Self::deliveries(&mut tx, id).await?;
-        let body: Option<Vec<u8>> = sqlx::query_scalar("SELECT body FROM events WHERE id = ?")
+        let body: Option<Vec<u8>> = sqlx::query_scalar("SELECT body FROM events WHERE id = $1")
             .bind(id)
             .fetch_one(&mut *tx)
             .await?;
@@ -342,14 +346,14 @@ impl Store {
         }))
     }
 
-    async fn deliveries(tx: &mut Transaction<'_, Sqlite>, event: &str) -> Result<Vec<Delivery>> {
+    async fn deliveries(tx: &mut Transaction<'_, Postgres>, event: &str) -> Result<Vec<Delivery>> {
         Ok(sqlx::query_as(
             "SELECT d.id, v.name AS destination_name, d.state, d.attempts, d.last_status, d.outcome,
                 CASE WHEN d.state = 'queued' THEN d.due_at END AS next_attempt_at,
-                d.state = 'failed' AND t.active = 1 AND e.body IS NOT NULL AS can_retry
+                d.state = 'failed' AND t.active = TRUE AND e.body IS NOT NULL AS can_retry
              FROM deliveries d JOIN destinations t ON t.id = d.destination_id
              JOIN destination_versions v ON v.destination_id = d.destination_id AND v.revision = d.revision
-             JOIN events e ON e.id = d.event_id WHERE d.event_id = ? ORDER BY v.name COLLATE NOCASE, d.id"
+             JOIN events e ON e.id = d.event_id WHERE d.event_id = $1 ORDER BY LOWER(v.name), d.id"
         ).bind(event).fetch_all(&mut **tx).await?)
     }
 
@@ -373,7 +377,7 @@ impl Store {
     }
 
     async fn delete(&self, id: Option<&str>) -> Result<u64> {
-        const IDLE: &str = "(?1 IS NULL OR id = ?1) AND NOT EXISTS (
+        const IDLE: &str = "($1::text IS NULL OR id = $1) AND NOT EXISTS (
             SELECT 1 FROM deliveries a WHERE a.event_id = events.id AND a.state IN ('queued', 'sending'))";
         let mut tx = self.pool.begin().await?;
         sqlx::query(&format!(
@@ -399,13 +403,13 @@ impl Store {
         // serializes claimers and the lease ID guards completion after reclaim.
         let id: Option<String> = sqlx::query_scalar(
             "UPDATE deliveries SET state = 'sending', attempts = attempts + 1,
-                cycle_attempts = cycle_attempts + 1, lease_id = ?, lease_until = ?
+                cycle_attempts = cycle_attempts + 1, lease_id = $1, lease_until = $2
              WHERE id = (
                 SELECT d.id FROM deliveries d JOIN destinations t ON t.id = d.destination_id
                 JOIN events e ON e.id = d.event_id
-                WHERE t.active = 1 AND e.body IS NOT NULL AND d.cancel_after_attempt = 0 AND d.cycle_attempts < ?
-                  AND ((d.state = 'queued' AND d.due_at <= ?) OR (d.state = 'sending' AND d.lease_until <= ?))
-                ORDER BY d.due_at, d.id LIMIT 1
+                WHERE t.active = TRUE AND e.body IS NOT NULL AND d.cancel_after_attempt = FALSE AND d.cycle_attempts < $3
+                  AND ((d.state = 'queued' AND d.due_at <= $4) OR (d.state = 'sending' AND d.lease_until <= $5))
+                ORDER BY d.due_at, d.id LIMIT 1 FOR UPDATE OF d SKIP LOCKED
              ) RETURNING id"
         ).bind(&lease_id).bind(timestamp + lease_seconds)
             .bind(max_attempts).bind(timestamp).bind(timestamp).fetch_optional(&mut *tx).await?;
@@ -414,7 +418,7 @@ impl Store {
                 "SELECT d.id, d.lease_id, d.event_id, d.destination_id, d.cycle_attempts, v.url, v.credentials,
                     e.profile, e.external_id, e.reference, e.body
                  FROM deliveries d JOIN destination_versions v ON v.destination_id = d.destination_id AND v.revision = d.revision
-                 JOIN events e ON e.id = d.event_id WHERE d.id = ?"
+                 JOIN events e ON e.id = d.event_id WHERE d.id = $1"
             ).bind(id).fetch_optional(&mut *tx).await?,
             None => None,
         };
@@ -432,11 +436,11 @@ impl Store {
     ) -> Result<()> {
         sqlx::query(
             "UPDATE deliveries SET
-                state = CASE WHEN ?1 != 'succeeded' AND cancel_after_attempt = 1 THEN 'canceled' ELSE ?1 END,
-                due_at = ?2, last_status = ?3,
-                outcome = CASE WHEN ?1 != 'succeeded' AND cancel_after_attempt = 1 THEN 'destination_disabled' ELSE ?4 END,
+                state = CASE WHEN $1 != 'succeeded' AND cancel_after_attempt = TRUE THEN 'canceled' ELSE $1 END,
+                due_at = $2, last_status = $3,
+                outcome = CASE WHEN $1 != 'succeeded' AND cancel_after_attempt = TRUE THEN 'destination_disabled' ELSE $4 END,
                 lease_id = NULL, lease_until = NULL
-             WHERE id = ?5 AND state = 'sending' AND lease_id = ?6"
+             WHERE id = $5 AND state = 'sending' AND lease_id = $6"
         ).bind(state).bind(now() + delay).bind(status.map(i64::from)).bind(outcome)
             .bind(&job.id).bind(&job.lease_id).execute(&self.pool).await?;
         Ok(())
@@ -445,9 +449,9 @@ impl Store {
     /// Requeues a failed delivery. False when it is not failed, its destination is off or the payload is gone.
     pub async fn retry(&self, id: &str) -> Result<bool> {
         let changed = sqlx::query(
-            "UPDATE deliveries SET state = 'queued', cycle_attempts = 0, due_at = ?, outcome = NULL
-             WHERE id = ? AND state = 'failed'
-               AND EXISTS (SELECT 1 FROM destinations t WHERE t.id = destination_id AND t.active = 1)
+            "UPDATE deliveries SET state = 'queued', cycle_attempts = 0, due_at = $1, outcome = NULL
+             WHERE id = $2 AND state = 'failed'
+               AND EXISTS (SELECT 1 FROM destinations t WHERE t.id = destination_id AND t.active = TRUE)
                AND EXISTS (SELECT 1 FROM events e WHERE e.id = event_id AND e.body IS NOT NULL)"
         ).bind(now()).bind(id).execute(&self.pool).await?.rows_affected();
         Ok(changed == 1)
@@ -457,17 +461,17 @@ impl Store {
         let timestamp = now();
         sqlx::query(
             "UPDATE deliveries SET
-                state = CASE WHEN cancel_after_attempt = 1 THEN 'canceled' ELSE 'failed' END,
-                outcome = CASE WHEN cancel_after_attempt = 1 THEN 'destination_disabled' ELSE 'lease_expired' END,
+                state = CASE WHEN cancel_after_attempt = TRUE THEN 'canceled' ELSE 'failed' END,
+                outcome = CASE WHEN cancel_after_attempt = TRUE THEN 'destination_disabled' ELSE 'lease_expired' END,
                 lease_id = NULL, lease_until = NULL
-             WHERE state = 'sending' AND lease_until <= ? AND (cycle_attempts >= ? OR cancel_after_attempt = 1)",
+             WHERE state = 'sending' AND lease_until <= $1 AND (cycle_attempts >= $2 OR cancel_after_attempt = TRUE)",
         )
         .bind(timestamp)
         .bind(max_attempts)
         .execute(&self.pool)
         .await?;
         sqlx::query(
-            "UPDATE events SET body = NULL, amount = NULL, customer = NULL WHERE body IS NOT NULL AND received_at < ?
+            "UPDATE events SET body = NULL, amount = NULL, customer = NULL WHERE body IS NOT NULL AND received_at < $1
                AND NOT EXISTS (SELECT 1 FROM deliveries d WHERE d.event_id = events.id AND d.state IN ('queued', 'sending'))"
         ).bind(timestamp - retention_seconds).execute(&self.pool).await?;
         Ok(())
@@ -481,125 +485,3 @@ pub(crate) fn now() -> i64 {
 #[cfg(test)]
 #[path = "store_tests.rs"]
 mod tests;
-
-#[cfg(test)]
-mod legacy_upgrade_tests {
-    use super::*;
-
-    const LEGACY_SCHEMA: &str = r#"CREATE TABLE IF NOT EXISTS destinations (
-    id TEXT PRIMARY KEY,
-    active INTEGER NOT NULL CHECK (active IN (0, 1)),
-    revision INTEGER NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS destination_versions (
-    destination_id TEXT NOT NULL REFERENCES destinations(id),
-    revision INTEGER NOT NULL,
-    name TEXT NOT NULL,
-    url TEXT NOT NULL,
-    credentials BLOB NOT NULL,
-    has_bearer INTEGER NOT NULL CHECK (has_bearer IN (0, 1)),
-    header_names TEXT NOT NULL,
-    PRIMARY KEY (destination_id, revision)
-);
-
-CREATE TABLE IF NOT EXISTS events (
-    id TEXT PRIMARY KEY,
-    profile TEXT NOT NULL,
-    event_identity TEXT NOT NULL,
-    external_id TEXT NOT NULL,
-    reference TEXT NOT NULL,
-    payment_status TEXT,
-    received_at INTEGER NOT NULL,
-    body BLOB,
-    UNIQUE (profile, event_identity)
-);
-
-CREATE INDEX IF NOT EXISTS events_received ON events(received_at DESC, id DESC);
-
-CREATE TABLE IF NOT EXISTS deliveries (
-    id TEXT PRIMARY KEY,
-    event_id TEXT NOT NULL REFERENCES events(id),
-    destination_id TEXT NOT NULL,
-    revision INTEGER NOT NULL,
-    state TEXT NOT NULL CHECK (state IN ('queued', 'sending', 'succeeded', 'failed', 'canceled')),
-    attempts INTEGER NOT NULL DEFAULT 0,
-    cycle_attempts INTEGER NOT NULL DEFAULT 0,
-    due_at INTEGER NOT NULL,
-    cancel_after_attempt INTEGER NOT NULL DEFAULT 0 CHECK (cancel_after_attempt IN (0, 1)),
-    last_status INTEGER,
-    outcome TEXT,
-    lease_id TEXT,
-    lease_until INTEGER,
-    UNIQUE (event_id, destination_id),
-    FOREIGN KEY (destination_id, revision) REFERENCES destination_versions(destination_id, revision)
-);
-
-CREATE INDEX IF NOT EXISTS deliveries_due ON deliveries(state, due_at, lease_until);
-CREATE INDEX IF NOT EXISTS deliveries_destination ON deliveries(destination_id, state);
-"#;
-
-    #[tokio::test]
-    async fn legacy_database_upgrades_without_losing_data() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("legacy.sqlite3");
-        let pool = SqlitePoolOptions::new()
-            .max_connections(1)
-            .connect_with(
-                SqliteConnectOptions::new()
-                    .filename(&path)
-                    .create_if_missing(true)
-                    .foreign_keys(true),
-            )
-            .await
-            .unwrap();
-        sqlx::raw_sql(LEGACY_SCHEMA).execute(&pool).await.unwrap();
-        let key = [42; 32];
-        let credentials = Credentials {
-            bearer_token: Some("legacy-token".into()),
-            headers: vec![],
-        };
-        let sealed = credentials.seal(&key, "destination").unwrap();
-        sqlx::query("INSERT INTO destinations VALUES ('destination', 1, 1)")
-            .execute(&pool)
-            .await
-            .unwrap();
-        sqlx::query("INSERT INTO destination_versions VALUES ('destination', 1, 'Billing', 'https://example.com/hook', ?, 1, '[]')").bind(&sealed).execute(&pool).await.unwrap();
-        sqlx::query("INSERT INTO events VALUES ('event', 'debit', 'identity', '123', 'invoice', '00', 1, ?)").bind(b"legacy body".as_slice()).execute(&pool).await.unwrap();
-        sqlx::query("INSERT INTO deliveries (id, event_id, destination_id, revision, state, due_at) VALUES ('delivery', 'event', 'destination', 1, 'queued', 1)").execute(&pool).await.unwrap();
-        pool.close().await;
-        let store = Store::open(&path).await.unwrap();
-        let events = store.events(&EventQuery::default()).await.unwrap();
-        assert_eq!(events.len(), 1);
-        assert_eq!(events[0].id, "event");
-        assert_eq!(events[0].amount, None);
-        assert_eq!(events[0].customer, None);
-        assert_eq!(store.destinations().await.unwrap()[0].name, "Billing");
-        let job = store.claim(30, 4).await.unwrap().unwrap();
-        assert_eq!(job.id, "delivery");
-        assert_eq!(job.body, b"legacy body");
-        assert_eq!(
-            Credentials::open(&job.credentials, &key, &job.destination_id)
-                .unwrap()
-                .bearer_token
-                .as_deref(),
-            Some("legacy-token")
-        );
-        let schema_before: Vec<String> =
-            sqlx::query_scalar("SELECT sql FROM sqlite_master WHERE sql IS NOT NULL ORDER BY name")
-                .fetch_all(&store.pool)
-                .await
-                .unwrap();
-        let reopened = Store::open(&path).await.unwrap();
-        let schema_after: Vec<String> =
-            sqlx::query_scalar("SELECT sql FROM sqlite_master WHERE sql IS NOT NULL ORDER BY name")
-                .fetch_all(&reopened.pool)
-                .await
-                .unwrap();
-        assert_eq!(schema_before, schema_after);
-        assert_eq!(
-            reopened.events(&EventQuery::default()).await.unwrap().len(),
-            1
-        );
-    }
-}
