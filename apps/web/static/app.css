@@ -139,8 +139,12 @@ pre {
   padding: 32px;
 }
 
-.mobile-toggle {
-  display: none;
+.sidebar-toggle {
+  margin: 16px 0 0 24px;
+}
+
+.sidebar-toggle + .page {
+  padding-top: 12px;
 }
 
 .page-heading {
@@ -355,9 +359,8 @@ pre {
 }
 
 @media (max-width: 767px) {
-  .mobile-toggle {
-    display: inline-flex;
-    margin: 16px 16px 0;
+  .sidebar-toggle {
+    margin: 16px 0 0 12px;
   }
 
   .page {

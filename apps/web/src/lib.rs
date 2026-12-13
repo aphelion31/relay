@@ -46,7 +46,12 @@ async fn security(request: Request, next: Next) -> Response {
     response
 }
 /// Embedded static files: name, content type, content.
-const ASSETS: [(&str, &str, &str); 8] = [
+const ASSETS: [(&str, &str, &str); 9] = [
+    (
+        "sidebar.js",
+        "text/javascript; charset=utf-8",
+        include_str!("../static/sidebar.js"),
+    ),
     (
         "integration.js",
         "text/javascript; charset=utf-8",
