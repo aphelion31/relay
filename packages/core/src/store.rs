@@ -160,9 +160,23 @@ impl Store {
             .max_connections(6)
             .connect_with(options)
             .await?;
+        let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
         sqlx::raw_sql(include_str!("schema.sql"))
-            .execute(&pool)
+            .execute(&mut *tx)
             .await?;
+        let columns: Vec<String> =
+            sqlx::query_scalar("SELECT name FROM pragma_table_info('events')")
+                .fetch_all(&mut *tx)
+                .await?;
+        for (column, statement) in [
+            ("amount", "ALTER TABLE events ADD COLUMN amount TEXT"),
+            ("customer", "ALTER TABLE events ADD COLUMN customer TEXT"),
+        ] {
+            if !columns.iter().any(|name| name == column) {
+                sqlx::query(statement).execute(&mut *tx).await?;
+            }
+        }
+        tx.commit().await?;
         Ok(Self { pool })
     }
 
@@ -467,3 +481,125 @@ pub(crate) fn now() -> i64 {
 #[cfg(test)]
 #[path = "store_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+mod legacy_upgrade_tests {
+    use super::*;
+
+    const LEGACY_SCHEMA: &str = r#"CREATE TABLE IF NOT EXISTS destinations (
+    id TEXT PRIMARY KEY,
+    active INTEGER NOT NULL CHECK (active IN (0, 1)),
+    revision INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS destination_versions (
+    destination_id TEXT NOT NULL REFERENCES destinations(id),
+    revision INTEGER NOT NULL,
+    name TEXT NOT NULL,
+    url TEXT NOT NULL,
+    credentials BLOB NOT NULL,
+    has_bearer INTEGER NOT NULL CHECK (has_bearer IN (0, 1)),
+    header_names TEXT NOT NULL,
+    PRIMARY KEY (destination_id, revision)
+);
+
+CREATE TABLE IF NOT EXISTS events (
+    id TEXT PRIMARY KEY,
+    profile TEXT NOT NULL,
+    event_identity TEXT NOT NULL,
+    external_id TEXT NOT NULL,
+    reference TEXT NOT NULL,
+    payment_status TEXT,
+    received_at INTEGER NOT NULL,
+    body BLOB,
+    UNIQUE (profile, event_identity)
+);
+
+CREATE INDEX IF NOT EXISTS events_received ON events(received_at DESC, id DESC);
+
+CREATE TABLE IF NOT EXISTS deliveries (
+    id TEXT PRIMARY KEY,
+    event_id TEXT NOT NULL REFERENCES events(id),
+    destination_id TEXT NOT NULL,
+    revision INTEGER NOT NULL,
+    state TEXT NOT NULL CHECK (state IN ('queued', 'sending', 'succeeded', 'failed', 'canceled')),
+    attempts INTEGER NOT NULL DEFAULT 0,
+    cycle_attempts INTEGER NOT NULL DEFAULT 0,
+    due_at INTEGER NOT NULL,
+    cancel_after_attempt INTEGER NOT NULL DEFAULT 0 CHECK (cancel_after_attempt IN (0, 1)),
+    last_status INTEGER,
+    outcome TEXT,
+    lease_id TEXT,
+    lease_until INTEGER,
+    UNIQUE (event_id, destination_id),
+    FOREIGN KEY (destination_id, revision) REFERENCES destination_versions(destination_id, revision)
+);
+
+CREATE INDEX IF NOT EXISTS deliveries_due ON deliveries(state, due_at, lease_until);
+CREATE INDEX IF NOT EXISTS deliveries_destination ON deliveries(destination_id, state);
+"#;
+
+    #[tokio::test]
+    async fn legacy_database_upgrades_without_losing_data() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("legacy.sqlite3");
+        let pool = SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect_with(
+                SqliteConnectOptions::new()
+                    .filename(&path)
+                    .create_if_missing(true)
+                    .foreign_keys(true),
+            )
+            .await
+            .unwrap();
+        sqlx::raw_sql(LEGACY_SCHEMA).execute(&pool).await.unwrap();
+        let key = [42; 32];
+        let credentials = Credentials {
+            bearer_token: Some("legacy-token".into()),
+            headers: vec![],
+        };
+        let sealed = credentials.seal(&key, "destination").unwrap();
+        sqlx::query("INSERT INTO destinations VALUES ('destination', 1, 1)")
+            .execute(&pool)
+            .await
+            .unwrap();
+        sqlx::query("INSERT INTO destination_versions VALUES ('destination', 1, 'Billing', 'https://example.com/hook', ?, 1, '[]')").bind(&sealed).execute(&pool).await.unwrap();
+        sqlx::query("INSERT INTO events VALUES ('event', 'debit', 'identity', '123', 'invoice', '00', 1, ?)").bind(b"legacy body".as_slice()).execute(&pool).await.unwrap();
+        sqlx::query("INSERT INTO deliveries (id, event_id, destination_id, revision, state, due_at) VALUES ('delivery', 'event', 'destination', 1, 'queued', 1)").execute(&pool).await.unwrap();
+        pool.close().await;
+        let store = Store::open(&path).await.unwrap();
+        let events = store.events(&EventQuery::default()).await.unwrap();
+        assert_eq!(events.len(), 1);
+        assert_eq!(events[0].id, "event");
+        assert_eq!(events[0].amount, None);
+        assert_eq!(events[0].customer, None);
+        assert_eq!(store.destinations().await.unwrap()[0].name, "Billing");
+        let job = store.claim(30, 4).await.unwrap().unwrap();
+        assert_eq!(job.id, "delivery");
+        assert_eq!(job.body, b"legacy body");
+        assert_eq!(
+            Credentials::open(&job.credentials, &key, &job.destination_id)
+                .unwrap()
+                .bearer_token
+                .as_deref(),
+            Some("legacy-token")
+        );
+        let schema_before: Vec<String> =
+            sqlx::query_scalar("SELECT sql FROM sqlite_master WHERE sql IS NOT NULL ORDER BY name")
+                .fetch_all(&store.pool)
+                .await
+                .unwrap();
+        let reopened = Store::open(&path).await.unwrap();
+        let schema_after: Vec<String> =
+            sqlx::query_scalar("SELECT sql FROM sqlite_master WHERE sql IS NOT NULL ORDER BY name")
+                .fetch_all(&reopened.pool)
+                .await
+                .unwrap();
+        assert_eq!(schema_before, schema_after);
+        assert_eq!(
+            reopened.events(&EventQuery::default()).await.unwrap().len(),
+            1
+        );
+    }
+}
