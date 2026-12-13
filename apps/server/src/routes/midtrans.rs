@@ -51,13 +51,13 @@ impl Midtrans {
         let configs: Vec<_> = configs.into_iter().collect();
         for (i, (mode, key, encryption)) in configs.iter().enumerate() {
             if key.is_empty() {
-                bail!("Midtrans server key cannot be empty");
+                bail!("Midtrans signature key (MIDTRANS_*_SERVER_KEY) cannot be empty");
             }
             if configs[..i]
                 .iter()
                 .any(|(m, k, e)| m == mode || k == key || e == encryption)
             {
-                bail!("Midtrans modes, server keys and encryption keys must be distinct");
+                bail!("Midtrans modes, signature keys and encryption keys must be distinct");
             }
         }
         let mut keys = Vec::new();

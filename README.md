@@ -128,7 +128,7 @@ cargo test --locked --workspace
 | `DOKU_{SANDBOX,PRODUCTION}_B2B_MERCHANT_PRIVATE_KEY_FILE` | none | Optional. PEM file with the merchant private key. |
 | `DOKU_{SANDBOX,PRODUCTION}_B2B_MERCHANT_PUBLIC_KEY_FILE` | none | Optional. PEM file with the merchant public key. |
 | `DOKU_{SANDBOX,PRODUCTION}_B2B_CLIENT_KEY` | client ID | Optional `X-CLIENT-KEY` value for the B2B token. |
-| `MIDTRANS_{SANDBOX,PRODUCTION}_SERVER_KEY` | none | Midtrans server key for SHA-512 signature checks. Set with the encryption key, or leave both unset. |
+| `MIDTRANS_{SANDBOX,PRODUCTION}_SERVER_KEY` | none | The key Midtrans signs notifications with, for the SHA-512 check: the **Signature Secret Key** (Settings > Access Keys) on accounts with the new Access Keys, or the legacy Server Key on accounts that never generated a new one. A generated Server Key does not verify. Set with the encryption key, or leave both unset. |
 | `MIDTRANS_{SANDBOX,PRODUCTION}_ENCRYPTION_KEY` | none | 64 hexadecimal characters (AES-256). Must differ per channel. |
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `RELAY_PORT` | `relay`, required, `db_relay`, `3000` | Compose only. The password is required. `RELAY_PORT` is the host port on `127.0.0.1`. |
 
