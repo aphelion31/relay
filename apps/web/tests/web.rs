@@ -250,6 +250,8 @@ async fn base_path_prefixes_urls_and_bearer_authenticates() {
     assert!(body.contains(r#"href="/tools/relay/static/app.css?v="#));
     assert!(body.contains(r#"href="/tools/relay/c/midtrans/sandbox/destinations""#));
     assert!(body.contains(r#"action="/tools/relay/sign-out""#));
+    // Inside Orbit the page loads Orbit's session bar, which adds the floating Orbit Hub button.
+    assert!(body.contains(r#"<script defer src="/api/v1/orbit/session-bar.js"></script>"#));
     assert!(!body.contains(r#"href="/c/"#) && !body.contains(r#"="/static/"#));
     let response = app
         .oneshot(

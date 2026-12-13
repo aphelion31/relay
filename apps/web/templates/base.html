@@ -13,6 +13,10 @@
   <script defer src="{{ shell.base }}/static/htmx.min.js?v={{ shell.version }}"></script>
   <script defer src="{{ shell.base }}/static/basecoat.min.js?v={{ shell.version }}"></script>
   <script defer src="{{ shell.base }}/static/app.js?v={{ shell.version }}"></script>
+  {% if shell.base.starts_with("/tools/") %}
+  {# Inside Orbit: the floating Orbit Hub button at the bottom right, as on the other tools. #}
+  <script defer src="/api/v1/orbit/session-bar.js"></script>
+  {% endif %}
 </head>
 <body>
 <aside id="sidebar" class="sidebar" data-side="left">

@@ -8,6 +8,7 @@
   <title>Tidak ditemukan | Relay</title>
   <link rel="stylesheet" href="{{ base }}/static/basecoat.min.css?v={{ version }}">
   <link rel="stylesheet" href="{{ base }}/static/app.css?v={{ version }}">
+  {% if base.starts_with("/tools/") %}<script defer src="/api/v1/orbit/session-bar.js"></script>{% endif %}
 </head>
 <body>
 <main class="sign-in">
