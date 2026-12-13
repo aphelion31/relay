@@ -161,9 +161,12 @@ async fn dgpc_issues_b2b_token_and_requires_it_for_the_matching_mode() {
     let production_payment = "/webhooks/doku/production/v1/transfer-va/payment";
     let production_token = "/webhooks/doku/production/v1.0/access-token/b2b";
     let (_, mixed_modes) = call(&mixed, admin("GET", "/api/channels", Value::Null)).await;
-    assert!(mixed_modes[0]["endpoints"][0]["label"] == "Token URL B2B");
+    // Channels list Production first. Only Sandbox has the B2B token URL here.
+    assert_eq!(mixed_modes[0]["mode"], "production");
+    assert_eq!(mixed_modes[1]["mode"], "sandbox");
+    assert!(mixed_modes[1]["endpoints"][0]["label"] == "Token URL B2B");
     assert!(
-        mixed_modes[1]["endpoints"]
+        mixed_modes[0]["endpoints"]
             .as_array()
             .unwrap()
             .iter()
@@ -247,7 +250,7 @@ async fn dgpc_issues_b2b_token_and_requires_it_for_the_matching_mode() {
     assert_eq!(response["responseCode"], "2002500");
     let (_, modes) = call(&app, admin("GET", "/api/channels", Value::Null)).await;
     assert_eq!(
-        modes[0]["endpoints"][0]["url"],
+        modes[1]["endpoints"][0]["url"],
         format!("https://example.com{token_path}")
     );
     let (_, events) = call(&app, admin("GET", "/api/doku/sandbox/events", Value::Null)).await;
@@ -468,7 +471,13 @@ async fn qris_mpm_acknowledges_valid_callback_and_deduplicates() {
     assert_eq!(list[0]["amount"], "150000.00");
 
     let (_, envs) = call(&app, admin("GET", "/api/channels", Value::Null)).await;
-    let callbacks = envs[0]["endpoints"].as_array().unwrap();
+    let sandbox = envs
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|channel| channel["mode"] == "sandbox")
+        .unwrap();
+    let callbacks = sandbox["endpoints"].as_array().unwrap();
     assert!(
         callbacks.iter().any(|item| item["url"]
             == "http://localhost:3000/webhooks/doku/sandbox/v1.0/qr/qr-mpm-notify")

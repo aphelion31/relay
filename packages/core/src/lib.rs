@@ -52,15 +52,16 @@ impl Provider {
 }
 
 /// Gateway environment. Each mode has its own keys, database and history.
+/// Production sorts first, so channel lists and the dashboard lead with it.
 #[derive(Clone, Copy, Debug, Deserialize, Serialize, Ord, PartialOrd, Eq, PartialEq, Hash)]
 #[serde(rename_all = "lowercase")]
 pub enum Mode {
-    Sandbox,
     Production,
+    Sandbox,
 }
 
 impl Mode {
-    pub const ALL: [Self; 2] = [Self::Sandbox, Self::Production];
+    pub const ALL: [Self; 2] = [Self::Production, Self::Sandbox];
 
     pub fn name(self) -> &'static str {
         match self {
@@ -257,7 +258,7 @@ impl Relay {
         &self.0.settings
     }
 
-    /// Configured channels, ordered by provider then mode.
+    /// Configured channels, ordered by provider, Production before Sandbox.
     pub fn channels(&self) -> impl Iterator<Item = &Channel> {
         self.0.channels.values()
     }

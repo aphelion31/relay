@@ -119,6 +119,73 @@ async fn midtrans_shows_its_headers_and_not_doku_headers() {
 }
 
 #[tokio::test]
+async fn home_opens_production_before_sandbox() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut channels = Vec::new();
+    // DOKU sorts before Midtrans, so only the mode can put Midtrans first here.
+    for (provider, mode, key) in [
+        (Provider::Doku, Mode::Sandbox, [3; 32]),
+        (Provider::Midtrans, Mode::Production, [5; 32]),
+    ] {
+        channels.push(
+            Channel::open(
+                provider,
+                mode,
+                &test_db(),
+                &test_prefix(&dir),
+                key,
+                NoHeaders,
+            )
+            .await
+            .unwrap(),
+        );
+    }
+    let relay = Relay::new(Settings::new(ADMIN, PUBLIC.to_owned()), channels);
+    let cookie = session_cookie();
+    let (status, location, _) = get(relay.clone(), "/", Some(&cookie)).await;
+    assert_eq!(status, StatusCode::SEE_OTHER);
+    assert_eq!(location.as_deref(), Some("/c/midtrans/production/activity"));
+
+    // Within one provider the switcher lists Production first.
+    let dir = tempfile::tempdir().unwrap();
+    let mut channels = Vec::new();
+    for (mode, key) in [(Mode::Sandbox, [3; 32]), (Mode::Production, [5; 32])] {
+        channels.push(
+            Channel::open(
+                Provider::Midtrans,
+                mode,
+                &test_db(),
+                &test_prefix(&dir),
+                key,
+                NoHeaders,
+            )
+            .await
+            .unwrap(),
+        );
+    }
+    let relay = Relay::new(Settings::new(ADMIN, PUBLIC.to_owned()), channels);
+    let (_, _, html) = get(relay, "/c/midtrans/sandbox/activity", Some(&cookie)).await;
+    let production = html.find(">Midtrans Production</div>").unwrap();
+    let sandbox = html.find(">Midtrans Sandbox</div>").unwrap();
+    assert!(production < sandbox);
+}
+
+#[tokio::test]
+async fn integration_page_explains_how_to_use_the_channel() {
+    let dir = tempfile::tempdir().unwrap();
+    let relay = relay_with(&dir).await;
+    let cookie = session_cookie();
+    let (_, _, html) = get(relay, "/c/midtrans/sandbox/integration", Some(&cookie)).await;
+    assert!(html.contains("Cara pakai"));
+    assert!(html.contains("href=\"/c/midtrans/sandbox/destinations\""));
+    assert!(html.contains("href=\"/c/midtrans/sandbox/activity\""));
+    // The theme script loads in the head, before the stylesheets, and the toggle is in the shell.
+    let script = html.find("/static/theme.js?v=").unwrap();
+    assert!(script < html.find("/static/basecoat.min.css").unwrap());
+    assert!(html.contains("data-theme-toggle"));
+}
+
+#[tokio::test]
 async fn unknown_channel_is_not_found() {
     let dir = tempfile::tempdir().unwrap();
     let relay = relay_with(&dir).await;

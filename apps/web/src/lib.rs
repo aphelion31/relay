@@ -46,7 +46,7 @@ async fn security(request: Request, next: Next) -> Response {
     response
 }
 /// Embedded static files: name, content type, content.
-const ASSETS: [(&str, &str, &str); 6] = [
+const ASSETS: [(&str, &str, &str); 7] = [
     (
         "app.css",
         "text/css; charset=utf-8",
@@ -56,6 +56,11 @@ const ASSETS: [(&str, &str, &str); 6] = [
         "app.js",
         "text/javascript; charset=utf-8",
         include_str!("../static/app.js"),
+    ),
+    (
+        "theme.js",
+        "text/javascript; charset=utf-8",
+        include_str!("../static/theme.js"),
     ),
     (
         "basecoat.min.css",

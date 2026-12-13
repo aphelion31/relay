@@ -4,9 +4,18 @@
 <header class="page-heading">
   <div>
     <h1>Integrasi</h1>
-    <p>Tempel URL berikut ke pengaturan webhook {{ provider }} untuk channel ini</p>
+    <p>Relay menerima notifikasi pembayaran {{ provider }}, memeriksa tanda tangannya, lalu meneruskannya ke website Anda</p>
   </div>
 </header>
+
+<section class="section" aria-labelledby="steps-heading">
+  <h2 id="steps-heading">Cara pakai</h2>
+  <ol class="steps">
+    <li>Salin URL webhook di bawah, lalu tempel sebagai URL notifikasi pembayaran di dashboard {{ provider }}. URL ini sudah tersedia, tidak perlu dibuat.</li>
+    <li>Buka <a href="{{ shell.root }}/destinations">Website tujuan</a> dan pilih Tambah website, lalu isi alamat endpoint di website Anda yang menerima notifikasi.</li>
+    <li>Setiap notifikasi yang lolos verifikasi diteruskan ke semua website tujuan yang aktif. Hasil pengirimannya terlihat di <a href="{{ shell.root }}/activity">Aktivitas</a>.</li>
+  </ol>
+</section>
 
 <section class="section" aria-labelledby="endpoints-heading">
   <h2 id="endpoints-heading">URL webhook</h2>

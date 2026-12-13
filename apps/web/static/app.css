@@ -30,6 +30,28 @@
   --font-sans: system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
   --radius: 0.5rem;
+  color-scheme: light;
+}
+
+/* Dark theme: the same olive ramp turned down to near-black, with the olive lifted so it still reads as the accent. */
+.dark {
+  --background: #14160d;
+  --foreground: #eceedd;
+  --card: #1b1e12;
+  --popover: #1f2315;
+  --primary: #b4c24f;
+  --primary-foreground: #161a08;
+  --secondary: #272b1a;
+  --muted: #22261a;
+  --muted-foreground: #a3a98a;
+  --accent: #2c311d;
+  --destructive: #f08b70;
+  --border: #2f3421;
+  --input: #3b4129;
+  --ring: #9aa83f;
+  --sidebar: #181b10;
+  --sidebar-accent: #272b1a;
+  color-scheme: dark;
 }
 
 html,
@@ -93,7 +115,22 @@ pre {
 }
 
 .sidebar footer {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   padding: 16px;
+}
+
+/* The toggle shows the theme it switches to. */
+.theme-toggle .sun,
+.dark .theme-toggle .moon {
+  display: none;
+}
+
+.dark .theme-toggle .sun {
+  display: block;
 }
 
 .page {
@@ -142,6 +179,21 @@ pre {
 .section > p {
   max-width: 72ch;
   color: var(--muted-foreground);
+}
+
+.steps {
+  display: grid;
+  gap: 8px;
+  max-width: 72ch;
+  margin: 0;
+  padding-inline-start: 20px;
+  list-style: decimal;
+}
+
+.steps a {
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 .stack {
@@ -234,10 +286,11 @@ pre {
   gap: 4px;
 }
 
-/* The one badge tone Basecoat lacks, mixed from the theme primary like its destructive tone. */
+/* The one badge tone Basecoat lacks, mixed from the theme primary like its destructive tone.
+   The text leans toward the foreground so it keeps 4.5:1 on the tint in both themes. */
 .badge[data-variant="success"] {
   background: color-mix(in oklab, var(--primary) 14%, transparent);
-  color: var(--primary);
+  color: color-mix(in oklab, var(--primary) 75%, var(--foreground));
 }
 
 .pager {

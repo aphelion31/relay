@@ -69,7 +69,7 @@ cp .env.example .env
 bun up
 ```
 
-- **Relay dashboard:** `http://localhost:3000/` (redirects to `/sign-in`, then to the first channel's Aktivitas page)
+- **Relay dashboard:** `http://localhost:3000/` (redirects to `/sign-in`, then to the Aktivitas page of a Production channel, or of the first configured channel when no Production channel is set)
 - **DOKU webhook URLs:** shown on the Integrasi page of each DOKU channel (for example `http://localhost:3000/webhooks/doku/sandbox/v1.0/debit/notify`)
 - **Midtrans webhook URL:** `http://localhost:3000/webhooks/midtrans`, shown on the Integrasi page of each Midtrans channel
 - **Health check:** `http://localhost:3000/health` returns `204 No Content`
@@ -217,6 +217,10 @@ Each DOKU SNAP route checks the partner ID, the callback timestamp window (up to
 ## Dashboard
 
 The dashboard is server-rendered. The shared layout has one dialog root, `<div id="dialog-root">`. HTMX loads the event detail and the destination form into that root. A dialog that opens itself removes itself from the root when it closes.
+
+The dashboard has a light and a dark theme, both built from the olive tokens in `app.css`. `theme.js` loads in the page head and sets the `dark` class on `<html>` before the first paint. Without a stored choice the page follows the system setting. The toggle in the sidebar footer stores the choice in `localStorage` under `relay-theme`.
+
+The channel switcher lists every configured channel, by provider with Production before Sandbox. A channel exists only when its keys are set in the environment.
 
 - **Aktivitas** lists the events of one channel with the columns Waktu, Referensi, Status pembayaran, Jumlah, Pelanggan, Pengiriman and a Detail button. The Profil column appears only when the channel has more than one profile. The external ID is not a table column. It is in the detail dialog.
 - **Filters** are the search box and Status pengiriman. The Profil filter appears only when the channel has more than one profile.

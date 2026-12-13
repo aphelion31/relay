@@ -193,6 +193,7 @@ async fn static_assets_have_immutable_cache_and_types() {
     for (path, kind) in [
         ("/static/app.css", "text/css"),
         ("/static/app.js", "text/javascript"),
+        ("/static/theme.js", "text/javascript"),
         ("/static/htmx.min.js", "text/javascript"),
     ] {
         let r = app

@@ -75,8 +75,10 @@ pub(crate) fn not_found(relay: &Relay) -> Response {
     *r.status_mut() = StatusCode::NOT_FOUND;
     r
 }
+/// Opens a Production channel when one is configured, otherwise the first channel.
 pub(crate) async fn home(State(relay): State<Relay>) -> Response {
-    match relay.channels().next() {
+    let production = relay.channels().find(|c| c.mode() == Mode::Production);
+    match production.or_else(|| relay.channels().next()) {
         Some(c) => Redirect::to(&format!(
             "{}/activity",
             root(&relay, c.provider().name(), c.mode().name())
