@@ -1,0 +1,35 @@
+# Purpose: CI for Relay: format, clippy with warnings denied, and the workspace tests.
+# Caller: GitHub Actions on push and pull_request to master and develop.
+# Dependencies: Rust stable toolchain, Swatinem/rust-cache.
+# Main functions: Single job "check".
+# Side effects: None on the repository; uses the GitHub Actions cache.
+
+name: ci
+
+on:
+  push:
+    branches: [master, develop]
+  pull_request:
+    branches: [master, develop]
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: Format
+        run: cargo fmt --all --check
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: Test
+        run: cargo test --workspace --locked

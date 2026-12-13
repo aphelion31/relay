@@ -1,0 +1,28 @@
+# Purpose: Run the relay container with its settings from .env and its database in a named volume.
+# Caller: Operators (docker compose up -d --build from the repository root).
+# Dependencies: docker/Dockerfile, .env (copied from .env.example).
+# Main functions: Single service relay-axum.
+# Side effects: Publishes port 3000 on 127.0.0.1 only; writes SQLite files to the relay-data volume.
+
+services:
+  relay-axum:
+    image: relay-axum:${RELAY_VERSION:-0.1.0}
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    env_file:
+      - .env
+    volumes:
+      - relay-data:/data
+    ports:
+      - "127.0.0.1:3000:3000"
+    restart: unless-stopped
+    mem_limit: 512m
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  relay-data:

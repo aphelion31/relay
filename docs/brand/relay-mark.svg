@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img" aria-label="Relay">
+  <!-- Purpose: Relay mark for README and docs. One incoming node fans out to three destinations.
+       Caller: README.md, docs/ARCHITECTURE.md (img tags).
+       Dependencies: None.
+       Main functions: Static SVG, no text, no gradients.
+       Side effects: None. -->
+  <g stroke="#153a2e" stroke-width="5" stroke-linecap="round" fill="none">
+    <line x1="22" y1="64" x2="54" y2="64"/>
+    <line x1="74" y1="64" x2="104" y2="34"/>
+    <line x1="74" y1="64" x2="104" y2="64"/>
+    <line x1="74" y1="64" x2="104" y2="94"/>
+  </g>
+  <circle cx="16" cy="64" r="8" fill="#153a2e"/>
+  <circle cx="64" cy="64" r="16" fill="#d7efac" stroke="#153a2e" stroke-width="5"/>
+  <circle cx="110" cy="34" r="8" fill="#153a2e"/>
+  <circle cx="110" cy="64" r="8" fill="#153a2e"/>
+  <circle cx="110" cy="94" r="8" fill="#153a2e"/>
+</svg>
