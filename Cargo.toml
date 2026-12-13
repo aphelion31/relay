@@ -1,0 +1,50 @@
+# Purpose: Define the Relay Cargo workspace and the dependency versions every crate shares.
+# Caller: Cargo, CI, Docker builds.
+# Dependencies: apps/* binaries and UI, packages/* libraries.
+# Main functions: Workspace members, shared package metadata, pinned dependencies.
+# Side effects: None.
+[workspace]
+resolver = "3"
+members = ["apps/server", "apps/web", "packages/core", "packages/doku", "packages/midtrans"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+repository = "https://github.com/aphelion31/relay"
+
+[workspace.dependencies]
+relay-core = { path = "packages/core" }
+relay-doku = { path = "packages/doku" }
+relay-midtrans = { path = "packages/midtrans" }
+relay-web = { path = "apps/web" }
+
+aes-gcm = "0.10"
+anyhow = "1"
+askama = "0.14"
+axum = "0.8"
+base64 = "0.22"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+dotenvy = "0.15"
+hex = "0.4"
+hmac = "0.12"
+http = "1"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
+rsa = "0.9"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "sqlite", "derive"] }
+subtle = "2"
+tempfile = "3"
+tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "signal", "time"] }
+tower = { version = "0.5", features = ["util"] }
+tracing = "0.1"
+tracing-subscriber = "0.3"
+uuid = { version = "1", features = ["v4"] }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true
