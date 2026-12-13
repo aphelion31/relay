@@ -1,12 +1,11 @@
 # Purpose: Build the relay binary and run it as a non-root user on Alpine.
 # Caller: docker-compose.yaml (build context is the repository root) and CI images.
-# Dependencies: Cargo workspace (Cargo.toml, Cargo.lock, apps/, packages/), C toolchain for aws-lc-sys.
+# Dependencies: Cargo workspace (Cargo.toml, Cargo.lock, apps/, packages/), C toolchain for ring.
 # Main functions: Compile relay-server in the build stage, then copy only the binary into the runtime stage.
 # Side effects: Exposes HTTP port 3000 and declares /data as a volume for the SQLite files.
 
 FROM rust:1-alpine AS build
-# jsonwebtoken uses the aws_lc_rs backend. aws-lc-sys builds with cc when pregenerated bindings
-# exist, so cmake is not installed. Verify on a clean image before relying on this.
+# ring requires a C toolchain for its native cryptography.
 RUN apk add --no-cache musl-dev gcc
 WORKDIR /app
 COPY Cargo.toml Cargo.lock ./

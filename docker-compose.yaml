@@ -10,6 +10,8 @@ services:
     build:
       context: .
       dockerfile: docker/Dockerfile
+      args:
+        CARGO_BUILD_JOBS: ${CARGO_BUILD_JOBS:-}
     env_file:
       - .env
     volumes:
