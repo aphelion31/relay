@@ -11,8 +11,6 @@
 target
 data
 *.pem
-*.sqlite3
-*.sqlite3-*
 *.log
 docs
 scripts

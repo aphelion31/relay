@@ -2,7 +2,7 @@
 # Caller: docker-compose.yaml (build context is the repository root) and CI images.
 # Dependencies: Cargo workspace (Cargo.toml, Cargo.lock, apps/, packages/), C toolchain for ring.
 # Main functions: Compile relay-server in the build stage, then copy only the binary into the runtime stage.
-# Side effects: Exposes HTTP port 3000 and declares /data as a volume for the SQLite files.
+# Side effects: Exposes HTTP port 3000. State lives in PostgreSQL, the container writes nothing.
 
 FROM rust:1-alpine AS build
 # ring requires a C toolchain for its native cryptography.
@@ -22,14 +22,10 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
 
 FROM alpine:3
 RUN apk add --no-cache ca-certificates \
- && adduser -S -D -u 1001 relay \
- && mkdir -p /data \
- && chown relay /data
+ && adduser -S -D -u 1001 relay
 COPY --from=build /out/relay /usr/local/bin/relay
 USER relay
-ENV RELAY_BIND=0.0.0.0:3000 \
-    RELAY_DATA_DIR=/data
-VOLUME /data
+ENV RELAY_BIND=0.0.0.0:3000
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
   CMD wget -qO- http://127.0.0.1:3000/health || exit 1
