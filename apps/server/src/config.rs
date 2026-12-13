@@ -53,35 +53,46 @@ pub fn settings(channels: &[Channel]) -> Result<Settings> {
     if admin.len() < 32 || !admin.bytes().all(|byte| byte.is_ascii_graphic()) {
         bail!("RELAY_ADMIN_TOKEN must contain at least 32 visible ASCII characters");
     }
-    let public_url =
-        optional("RELAY_PUBLIC_URL").unwrap_or_else(|| "http://localhost:3000".to_owned());
-    let public = reqwest::Url::parse(&public_url).context("Invalid RELAY_PUBLIC_URL")?;
     let production = channels
         .iter()
         .any(|channel| channel.mode() == Mode::Production);
-    if public.host_str().is_none()
-        || public.query().is_some()
-        || public.fragment().is_some()
-        || !public.username().is_empty()
-        || public.password().is_some()
-        || !matches!(public.scheme(), "http" | "https")
-        || (public.scheme() != "https" && production)
-    {
-        bail!(
-            "RELAY_PUBLIC_URL must be an HTTP(S) URL without query or credentials, with HTTPS required in Production"
-        );
-    }
-    // An optional path is the prefix a reverse proxy serves Relay under.
-    let public_url = format!(
-        "{}{}",
-        public.origin().ascii_serialization(),
-        public.path().trim_end_matches('/')
-    );
+    let public_url = base_url("RELAY_PUBLIC_URL", production)?
+        .unwrap_or_else(|| "http://localhost:3000".to_owned());
+    let webhook_url = base_url("RELAY_WEBHOOK_URL", production)?;
     let mut settings = Settings::new(admin, public_url);
+    if let Some(webhook_url) = webhook_url {
+        settings.webhook_url = webhook_url;
+    }
     settings.max_age_seconds = number("RELAY_CALLBACK_MAX_AGE_SECONDS", 86_400, 60, 604_800)?;
     settings.payload_retention_seconds = number("RELAY_RETENTION_DAYS", 30, 1, 365)? * 86_400;
     settings.delivery_timeout =
         Duration::from_secs(number("RELAY_TIMEOUT_SECONDS", 10, 1, 60)? as u64);
     settings.worker_count = number("RELAY_WORKERS_PER_CHANNEL", 3, 1, 12)? as usize;
     Ok(settings)
+}
+
+/// Reads a base URL setting: an origin plus an optional path prefix that a
+/// reverse proxy serves Relay under, without a trailing slash.
+fn base_url(name: &str, production: bool) -> Result<Option<String>> {
+    let Some(value) = optional(name) else {
+        return Ok(None);
+    };
+    let url = reqwest::Url::parse(&value).with_context(|| format!("Invalid {name}"))?;
+    if url.host_str().is_none()
+        || url.query().is_some()
+        || url.fragment().is_some()
+        || !url.username().is_empty()
+        || url.password().is_some()
+        || !matches!(url.scheme(), "http" | "https")
+        || (url.scheme() != "https" && production)
+    {
+        bail!(
+            "{name} must be an HTTP(S) URL without query or credentials, with HTTPS required in Production"
+        );
+    }
+    Ok(Some(format!(
+        "{}{}",
+        url.origin().ascii_serialization(),
+        url.path().trim_end_matches('/')
+    )))
 }

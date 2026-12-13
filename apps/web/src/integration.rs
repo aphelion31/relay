@@ -1,6 +1,6 @@
 //! Purpose: Integration page: webhook URLs to paste into the provider, forwarded headers, retry schedule.
 //! Caller: Dashboard router (routes()), mounted behind the session middleware.
-//! Dependencies: Askama, axum, relay-core (Channel::endpoints, Relay::public_url), shell.rs.
+//! Dependencies: Askama, axum, relay-core (Channel::endpoints, Relay::webhook_url), shell.rs.
 //! Main functions: routes, page, Endpoint view model.
 //! Side effects: None.
 
@@ -118,7 +118,7 @@ fn endpoints(relay: &Relay, channel: &Channel) -> Vec<Endpoint> {
         .map(|(index, endpoint)| Endpoint {
             id: format!("endpoint-{}", index + 1),
             label: endpoint.label.clone(),
-            url: relay.public_url(&endpoint.path),
+            url: relay.webhook_url(&endpoint.path),
         })
         .collect()
 }

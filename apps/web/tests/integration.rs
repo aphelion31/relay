@@ -36,6 +36,10 @@ fn session_cookie() -> String {
 }
 
 async fn relay_with(dir: &tempfile::TempDir) -> Relay {
+    relay_at(dir, Settings::new(ADMIN, PUBLIC.to_owned())).await
+}
+
+async fn relay_at(dir: &tempfile::TempDir, settings: Settings) -> Relay {
     let midtrans = Channel::open(
         Provider::Midtrans,
         Mode::Sandbox,
@@ -61,7 +65,6 @@ async fn relay_with(dir: &tempfile::TempDir) -> Relay {
         "Virtual Account",
         "/webhooks/doku/production/v1/transfer-va/payment",
     )]);
-    let settings = Settings::new(ADMIN, PUBLIC.to_owned());
     Relay::new(settings, [midtrans, doku])
 }
 
@@ -103,6 +106,19 @@ async fn lists_endpoint_urls_with_public_prefix() {
         "value=\"{PUBLIC}/webhooks/doku/production/v1/transfer-va/payment\""
     )));
     assert!(html.contains("data-copy-from=\"#endpoint-1\""));
+}
+
+#[tokio::test]
+async fn webhook_domain_replaces_the_dashboard_url_for_endpoints_only() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut settings = Settings::new(ADMIN, "https://orbit.example/tools/relay".to_owned());
+    settings.webhook_url = "https://relay.example".to_owned();
+    let relay = relay_at(&dir, settings).await;
+    let cookie = session_cookie();
+    let (status, _, html) = get(relay, "/c/midtrans/sandbox/integration", Some(&cookie)).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(html.contains("value=\"https://relay.example/webhooks/midtrans\""));
+    assert!(html.contains("href=\"/tools/relay/c/midtrans/sandbox/destinations\""));
 }
 
 #[tokio::test]

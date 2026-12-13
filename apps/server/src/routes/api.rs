@@ -75,7 +75,7 @@ async fn channels(State(relay): State<Relay>) -> Json<Value> {
                 .endpoints()
                 .iter()
                 .map(|endpoint| {
-                    json!({"label": endpoint.label, "url": relay.public_url(&endpoint.path)})
+                    json!({"label": endpoint.label, "url": relay.webhook_url(&endpoint.path)})
                 })
                 .collect();
             json!({"provider": channel.provider(), "mode": channel.mode(), "endpoints": endpoints})

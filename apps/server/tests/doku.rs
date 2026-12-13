@@ -533,3 +533,27 @@ fn test_prefix(dir: &tempfile::TempDir) -> String {
             .collect::<String>()
     )
 }
+
+#[tokio::test]
+async fn signature_path_follows_the_webhook_url_not_the_dashboard_prefix() {
+    let dir = tempfile::tempdir().unwrap();
+    let (_, doku, channels) = make_app(&dir).await;
+    let payment = "/webhooks/doku/sandbox/v1/transfer-va/payment";
+    let behind_orbit = || Settings::new(ADMIN, "https://orbit.example/tools/relay".into());
+
+    // DOKU was given the Orbit URL, so it signs the prefixed path.
+    let prefixed = relay_server::router(
+        Relay::new(behind_orbit(), channels.clone()),
+        doku.clone(),
+        Midtrans::default(),
+    );
+    let request = || webhook(payment, "sandbox-key", BODY, COMPACT);
+    assert_eq!(call(&prefixed, request()).await.0, StatusCode::UNAUTHORIZED);
+
+    // With its own webhook domain the signed path has no prefix.
+    let mut settings = behind_orbit();
+    settings.webhook_url = "https://relay.example".into();
+    let own_domain =
+        relay_server::router(Relay::new(settings, channels), doku, Midtrans::default());
+    assert_eq!(call(&own_domain, request()).await.0, StatusCode::OK);
+}

@@ -1,8 +1,8 @@
-# Purpose: Relay (prebuilt static binary) served behind Orbit (/tools/relay/*) via orbit_orbit-network.
-# Caller: `bun up` in ~/developments/config-docker/orchestrator/relay on vps-circleit; Orbit reverse proxy (http://relay:20128).
-# Dependencies: orbit_orbit-network, orbit-postgres (db_orbit_relay), /data/relay/relay (binary), .env beside this file.
+# Purpose: Relay (prebuilt static binary). Dashboard behind Orbit (/tools/relay/*), provider webhooks on relay.circleit.dev.
+# Caller: `bun up` in ~/developments/config-docker/orchestrator/relay on vps-circleit; Orbit reverse proxy (http://relay:20128); Traefik.
+# Dependencies: orbit_orbit-network, traefik-network, orbit-postgres (db_orbit_relay), /data/relay/relay (binary), .env beside this file.
 # Main functions: Single service relay.
-# Side effects: None on the host; no published port, Orbit is the only way in.
+# Side effects: None on the host; no published port. Traefik exposes only /webhooks/ and /health.
 services:
     relay:
         image: alpine:latest
@@ -27,6 +27,16 @@ services:
             orbit-network:
                 aliases:
                     - relay
+            traefik-network: {}
+        labels:
+            # Webhooks and health only: the dashboard stays behind the Orbit login.
+            - traefik.enable=true
+            - traefik.docker.network=traefik-network
+            - traefik.http.routers.relay-webhook-router.rule=Host(`relay.circleit.dev`) && (PathPrefix(`/webhooks/`) || Path(`/health`))
+            - traefik.http.routers.relay-webhook-router.entryPoints=websecure
+            - traefik.http.routers.relay-webhook-router.tls=true
+            - traefik.http.routers.relay-webhook-router.tls.certresolver=leResolver
+            - traefik.http.services.relay-webhook-service.loadbalancer.server.port=20128
         restart: unless-stopped
         mem_limit: 384m
         logging:
@@ -44,4 +54,6 @@ services:
 networks:
     orbit-network:
         name: orbit_orbit-network
+        external: true
+    traefik-network:
         external: true
