@@ -16,15 +16,12 @@ chrono.workspace = true
 hex.workspace = true
 hmac.workspace = true
 http.workspace = true
-jsonwebtoken = { version = "10.4", features = ["aws_lc_rs"] }
+jsonwebtoken = { version = "10.4", features = ["rust_crypto"] }
 rsa.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
 subtle.workspace = true
-
-[target.'cfg(all(windows, target_arch = "x86_64"))'.dependencies]
-aws-lc-rs = { version = "1", features = ["prebuilt-nasm"] }
 
 [dev-dependencies]
 rsa = { workspace = true, features = ["sha2"] }
