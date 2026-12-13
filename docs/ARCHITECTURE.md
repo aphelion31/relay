@@ -9,7 +9,7 @@ Short index and invariants for Relay `v0.1.0`. Detailed docs live under
 | [01.OVERVIEW.md](architectures/01.OVERVIEW.md) | Component matrix, middleware and auth pipeline, delivery path, architectural limits |
 | [02.STRUCTURE-PROJECT.md](architectures/02.STRUCTURE-PROJECT.md) | Directory layout, crate versions and boundaries, PostgreSQL schema topology, key environment variables |
 | [03.PROVIDERS-COMPAT.md](architectures/03.PROVIDERS-COMPAT.md) | DOKU SNAP and Midtrans flows, notification mapping, forward headers, adding a provider, legacy compatibility |
-| [04.DEPLOY.md](architectures/04.DEPLOY.md) | Local Compose, the VPS stack under `docker/vps/`, path prefix, health check, zigbuild, legacy DOKU import, backups |
+| [04.DEPLOY.md](architectures/04.DEPLOY.md) | Local Compose, the VPS stack under `docker/vps/`, path prefix, health check, the VPS-side build, legacy DOKU import, backups |
 
 Git and PR process docs live in [`github/`](github/):
 

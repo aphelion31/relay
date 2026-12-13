@@ -87,6 +87,7 @@ The root `package.json` defines the operation scripts. Each one calls `orc` when
 | `bun restart` | `orc restart` | `docker compose restart` |
 | `bun logs` | `orc logs` | `docker compose logs -f --tail=<lines>`, 100 lines by default |
 | `bun rollback` | `orc rollback` | Prints that `orc` exists only on the VPS, exits with 1 |
+| `bun run deploy:vps` | Not used there | Builds a git ref on the VPS in Docker over SSH, swaps the binary, restarts and health-checks |
 
 `docker/vps/package.json` holds the VPS variant of the same scripts. Its `up` runs `orc up --no-pull` and `docker compose up --detach`, without a build. The VPS stack itself is described in [04.DEPLOY.md](docs/architectures/04.DEPLOY.md).
 
@@ -168,7 +169,7 @@ legacy baseline is the two services this repository replaces.
 | Dimension | Unified 5-Crate Relay Workspace | Notes |
 | --- | --- | --- |
 | **Backend Rust source** | **`6,320` LOC** across **`30` `.rs` files** | `relay-server` (`2,168`) + `relay-web` (`1,754`) + `relay-core` (`1,615`) + `relay-doku` (`656`) + `relay-midtrans` (`127`) |
-| **Static release binary** | Stripped, statically linked x86-64 musl build | Built on macOS with `cargo zigbuild`, see [04.DEPLOY.md](docs/architectures/04.DEPLOY.md). Size not re-measured after the PostgreSQL change. |
+| **Static release binary** | Stripped, statically linked x86-64 musl build | Built on the VPS in Docker by `bun run deploy:vps`, see [04.DEPLOY.md](docs/architectures/04.DEPLOY.md). Size not re-measured after the PostgreSQL change. |
 | **Container image** | `8.23 MB` (Alpine runtime, one binary) | Measured for the image in [`docker/Dockerfile`](docker/Dockerfile) |
 | **Frontend &amp; embedded UI** | **Server-rendered HTML + vendored Basecoat CSS and HTMX** | Assets are compiled into the binary, no Node.js at build or run time |
 

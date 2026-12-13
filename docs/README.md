@@ -11,7 +11,7 @@ flows, deployment steps, and visual assets.
 | [01.OVERVIEW.md](architectures/01.OVERVIEW.md) | Component matrix, middleware and auth pipeline, delivery path, architectural limits |
 | [02.STRUCTURE-PROJECT.md](architectures/02.STRUCTURE-PROJECT.md) | Directory layout, crate versions and boundaries, PostgreSQL schema topology, key environment variables |
 | [03.PROVIDERS-COMPAT.md](architectures/03.PROVIDERS-COMPAT.md) | DOKU SNAP and Midtrans flows, notification mapping, forward headers, adding a provider |
-| [04.DEPLOY.md](architectures/04.DEPLOY.md) | Bun operations, local Compose, the VPS stack in `docker/vps/`, path prefix, zigbuild, tests, legacy DOKU import, backups |
+| [04.DEPLOY.md](architectures/04.DEPLOY.md) | Bun operations, local Compose, the VPS stack in `docker/vps/`, path prefix, the VPS-side build, tests, legacy DOKU import, backups |
 
 ## Git & Release Workflow
 

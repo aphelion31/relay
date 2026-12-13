@@ -1,5 +1,5 @@
 # Purpose: Build the relay binary and run it as a non-root user on Alpine.
-# Caller: docker-compose.yaml (build context is the repository root) and CI images.
+# Caller: docker-compose.yaml (build context is the repository root), scripts/deploy-vps.sh (binary stage) and CI images.
 # Dependencies: Cargo workspace (Cargo.toml, Cargo.lock, apps/, packages/), C toolchain for ring.
 # Main functions: Compile relay-server in the build stage, then copy only the binary into the runtime stage.
 # Side effects: Exposes HTTP port 3000. State lives in PostgreSQL, the container writes nothing.
@@ -19,6 +19,10 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
     if [ -n "$CARGO_BUILD_JOBS" ]; then export CARGO_BUILD_JOBS; else unset CARGO_BUILD_JOBS; fi \
  && cargo build --locked --release -p relay-server \
  && install -D target/release/relay /out/relay
+
+# Export-only stage: `docker build --target binary --output <dir>` writes just the binary.
+FROM scratch AS binary
+COPY --from=build /out/relay /relay
 
 FROM alpine:3
 RUN apk add --no-cache ca-certificates \
