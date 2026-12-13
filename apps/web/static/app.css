@@ -1,28 +1,28 @@
-/* hallmark: operations console, legacy DOKU palette, data-first shell */
+/* hallmark: operations console, copperplate olive palette taken from the Relay mark, data-first shell */
 /* critique: Keep content dense and actions visibly scoped to the selected channel. */
 
 /* Theme. Basecoat reads these tokens; every colour and font below goes through them. */
 :root {
-  --background: #f4f5f0;
-  --foreground: #142b24;
+  --background: #f6f5ec;
+  --foreground: #1f2410;
   --card: #ffffff;
   --card-foreground: var(--foreground);
   --popover: #ffffff;
   --popover-foreground: var(--foreground);
-  --primary: #153a2e;
+  --primary: #65701f;
   --primary-foreground: #ffffff;
-  --secondary: #e8ece3;
+  --secondary: #ebecdd;
   --secondary-foreground: var(--foreground);
-  --muted: #eef1eb;
-  --muted-foreground: #53665c;
-  --accent: #e6ebe0;
+  --muted: #f0f0e4;
+  --muted-foreground: #5c6347;
+  --accent: #e9ebd6;
   --accent-foreground: var(--foreground);
-  --border: #dce2d9;
-  --input: #cfd7cc;
-  --ring: #507a46;
-  --sidebar: #eceee7;
+  --border: #dfe0cf;
+  --input: #d2d4be;
+  --ring: #7d8a2a;
+  --sidebar: #eeeee2;
   --sidebar-foreground: var(--foreground);
-  --sidebar-accent: #dde4d6;
+  --sidebar-accent: #e0e3c8;
   --sidebar-accent-foreground: var(--foreground);
   --sidebar-border: var(--border);
   --font-sans: system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -48,6 +48,10 @@ body {
 }
 
 .brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
   font-size: 1.125rem;
   font-weight: 600;
 }

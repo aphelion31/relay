@@ -13,7 +13,7 @@
 [![GitHub Stars](https://img.shields.io/github/stars/aphelion31/relay?style=flat-square&logo=github)](https://github.com/aphelion31/relay/stargazers)
 [![Release](https://img.shields.io/github/v/release/aphelion31/relay?style=flat-square&logo=github)](https://github.com/aphelion31/relay/releases)
 [![Rust](https://img.shields.io/badge/backend-Rust%20(Axum%20%2B%20Tokio)-orange?style=flat-square&logo=rust)](https://github.com/aphelion31/relay)
-[![UI](https://img.shields.io/badge/UI-HTMX%20%2B%20Basecoat-2E9B78?style=flat-square)](docs/README.md)
+[![UI](https://img.shields.io/badge/UI-HTMX%20%2B%20Basecoat-65701F?style=flat-square)](docs/README.md)
 [![License](https://img.shields.io/badge/license-MIT-lightgrey?style=flat-square)](LICENSE)
 
 </div>
@@ -33,7 +33,7 @@
 
 | Product | Color | Root | Meaning | Philosophy &amp; Role | Mount Path |
 | --- | --- | --- | --- | --- | --- |
-| <img src="docs/brand/relay-mark.svg" alt="Relay" width="24" align="absmiddle"> **Relay** | `#153A2E` | Estafet dan stasiun pemancar ulang yang menerima sinyal dari satu sumber lalu meneruskannya ke banyak tujuan | Penerusan sinyal, keandalan, pengiriman ulang utuh | Satu pintu masuk untuk notifikasi pembayaran DOKU dan Midtrans. Setiap notifikasi diverifikasi, dicatat, lalu diteruskan dengan body aslinya ke setiap website tujuan (**Payment Webhook Relay**) | `/webhooks/*`, `/api/*`, `/` (embedded in Orbit under `/tools/relay/`, planned) |
+| <img src="docs/brand/relay-mark.svg" alt="Relay" width="24" align="absmiddle"> **Relay** | `#65701F` | Estafet dan stasiun pemancar ulang yang menerima sinyal dari satu sumber lalu meneruskannya ke banyak tujuan | Penerusan sinyal, keandalan, pengiriman ulang utuh | Satu pintu masuk untuk notifikasi pembayaran DOKU dan Midtrans. Setiap notifikasi diverifikasi, dicatat, lalu diteruskan dengan body aslinya ke setiap website tujuan (**Payment Webhook Relay**) | `/webhooks/*`, `/api/*`, `/` (embedded in Orbit under `/tools/relay/`, planned) |
 
 ---
 
@@ -169,7 +169,7 @@ legacy baseline is the two services this repository replaces.
 | --- | --- | --- |
 | **Backend Rust source** | **`6,320` LOC** across **`30` `.rs` files** | `relay-server` (`2,168`) + `relay-web` (`1,754`) + `relay-core` (`1,615`) + `relay-doku` (`656`) + `relay-midtrans` (`127`) |
 | **Static release binary** | Stripped, statically linked x86-64 musl build | Built on macOS with `cargo zigbuild`, see [04.DEPLOY.md](docs/architectures/04.DEPLOY.md). Size not re-measured after the PostgreSQL change. |
-| **Container image** | `8.22 MB` (Alpine runtime, one binary) | Measured for the image in [`docker/Dockerfile`](docker/Dockerfile) |
+| **Container image** | `8.23 MB` (Alpine runtime, one binary) | Measured for the image in [`docker/Dockerfile`](docker/Dockerfile) |
 | **Frontend &amp; embedded UI** | **Server-rendered HTML + vendored Basecoat CSS and HTMX** | Assets are compiled into the binary, no Node.js at build or run time |
 
 ### Runtime &amp; Integration Overhead

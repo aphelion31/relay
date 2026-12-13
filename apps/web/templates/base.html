@@ -16,7 +16,10 @@
 <aside id="sidebar" class="sidebar" data-side="left">
   <nav aria-label="Navigasi utama">
     <header>
-      <a class="brand" href="{{ shell.base }}/">Relay</a>
+      <a class="brand" href="{{ shell.base }}/">
+        <img src="{{ shell.base }}/static/relay-mark.svg?v={{ shell.version }}" alt="" width="28" height="28">
+        Relay
+      </a>
       <label class="label" for="channel">Channel</label>
       <select id="channel" class="select" data-channel-switch>
         {% for choice in shell.choices %}
