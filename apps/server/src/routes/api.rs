@@ -6,7 +6,10 @@
 
 use axum::{
     Json, Router,
-    extract::{Path, Query, Request, State, rejection::JsonRejection},
+    extract::{
+        Path, Query, Request, State,
+        rejection::{JsonRejection, PathRejection},
+    },
     http::{HeaderValue, StatusCode, header},
     middleware::{self, Next},
     response::{IntoResponse, Response},
@@ -83,18 +86,23 @@ async fn channels(State(relay): State<Relay>) -> Json<Value> {
 
 async fn destinations(
     State(relay): State<Relay>,
-    Path(scope): Path<Scope>,
+    scope: Result<Path<Scope>, PathRejection>,
 ) -> Result<Json<Vec<Destination>>, ApiError> {
-    Ok(Json(channel(&relay, scope)?.store().destinations().await?))
+    Ok(Json(
+        channel(&relay, scope.map_err(|_| ApiError::missing())?.0)?
+            .store()
+            .destinations()
+            .await?,
+    ))
 }
 
 async fn create_destination(
     State(relay): State<Relay>,
-    Path(scope): Path<Scope>,
+    scope: Result<Path<Scope>, PathRejection>,
     input: Result<Json<DestinationInput>, JsonRejection>,
 ) -> Result<(StatusCode, Json<Destination>), ApiError> {
     let Json(input) = input.map_err(ApiError::invalid_destination)?;
-    let destination = channel(&relay, scope)?
+    let destination = channel(&relay, scope.map_err(|_| ApiError::missing())?.0)?
         .save_destination(None, input)
         .await?;
     Ok((StatusCode::CREATED, Json(destination)))
@@ -102,9 +110,10 @@ async fn create_destination(
 
 async fn update_destination(
     State(relay): State<Relay>,
-    Path((provider, mode, id)): Path<(Provider, Mode, String)>,
+    scope: Result<Path<(Provider, Mode, String)>, PathRejection>,
     input: Result<Json<DestinationInput>, JsonRejection>,
 ) -> Result<Json<Destination>, ApiError> {
+    let Path((provider, mode, id)) = scope.map_err(|_| ApiError::missing())?;
     let Json(input) = input.map_err(ApiError::invalid_destination)?;
     Ok(Json(
         channel(&relay, (provider, mode))?
@@ -115,7 +124,7 @@ async fn update_destination(
 
 async fn events(
     State(relay): State<Relay>,
-    Path(scope): Path<Scope>,
+    scope: Result<Path<Scope>, PathRejection>,
     Query(query): Query<EventQuery>,
 ) -> Result<Json<Vec<Event>>, ApiError> {
     if query
@@ -128,13 +137,19 @@ async fn events(
             "Status pengiriman tidak dikenal.",
         ));
     }
-    Ok(Json(channel(&relay, scope)?.store().events(&query).await?))
+    Ok(Json(
+        channel(&relay, scope.map_err(|_| ApiError::missing())?.0)?
+            .store()
+            .events(&query)
+            .await?,
+    ))
 }
 
 async fn event(
     State(relay): State<Relay>,
-    Path((provider, mode, id)): Path<(Provider, Mode, String)>,
+    scope: Result<Path<(Provider, Mode, String)>, PathRejection>,
 ) -> Result<Json<EventDetail>, ApiError> {
+    let Path((provider, mode, id)) = scope.map_err(|_| ApiError::missing())?;
     channel(&relay, (provider, mode))?
         .store()
         .event(&id)
@@ -145,8 +160,9 @@ async fn event(
 
 async fn delete_event(
     State(relay): State<Relay>,
-    Path((provider, mode, id)): Path<(Provider, Mode, String)>,
+    scope: Result<Path<(Provider, Mode, String)>, PathRejection>,
 ) -> Result<StatusCode, ApiError> {
+    let Path((provider, mode, id)) = scope.map_err(|_| ApiError::missing())?;
     if !channel(&relay, (provider, mode))?
         .store()
         .delete_event(&id)
@@ -162,16 +178,20 @@ async fn delete_event(
 
 async fn delete_events(
     State(relay): State<Relay>,
-    Path(scope): Path<Scope>,
+    scope: Result<Path<Scope>, PathRejection>,
 ) -> Result<Json<Value>, ApiError> {
-    let deleted = channel(&relay, scope)?.store().delete_events().await?;
+    let deleted = channel(&relay, scope.map_err(|_| ApiError::missing())?.0)?
+        .store()
+        .delete_events()
+        .await?;
     Ok(Json(json!({ "deleted": deleted })))
 }
 
 async fn retry(
     State(relay): State<Relay>,
-    Path((provider, mode, id)): Path<(Provider, Mode, String)>,
+    scope: Result<Path<(Provider, Mode, String)>, PathRejection>,
 ) -> Result<StatusCode, ApiError> {
+    let Path((provider, mode, id)) = scope.map_err(|_| ApiError::missing())?;
     if !channel(&relay, (provider, mode))?
         .store()
         .retry(&id)
