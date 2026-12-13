@@ -360,6 +360,8 @@ async fn receive(
     profile: Profile,
 ) -> Result<Response, ApiError> {
     let environment = doku.environment(mode)?;
+    // DOKU signs the path of the URL it was given, including any proxy prefix.
+    let path = &format!("{}{path}", relay.settings().base_path());
     let now = chrono::Utc::now();
     let timestamp = HeaderValue::from_str(&now.to_rfc3339())
         .map_err(|_| ApiError(StatusCode::INTERNAL_SERVER_ERROR, "Timestamp tidak valid."))?;

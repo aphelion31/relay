@@ -28,14 +28,10 @@ pub(crate) struct Shell {
 pub(crate) fn channel<'a>(relay: &'a Relay, provider: &str, mode: &str) -> Option<&'a Channel> {
     relay.channel(Provider::parse(provider)?, Mode::parse(mode)?)
 }
-/// Path prefix the dashboard is served under, taken from RELAY_PUBLIC_URL:
-/// "/tools/relay" behind Orbit, "" at the root. Routes stay unprefixed (the
-/// proxy strips the prefix); only generated URLs and the cookie path carry it.
+/// Path prefix the dashboard is served under ("" at the root, "/tools/relay"
+/// behind Orbit). Generated URLs and the cookie path carry it.
 pub(crate) fn base(relay: &Relay) -> &str {
-    let url = relay.settings().public_url.as_str();
-    let rest = url.split_once("://").map_or(url, |(_, rest)| rest);
-    rest.find('/')
-        .map_or("", |start| rest[start..].trim_end_matches('/'))
+    relay.settings().base_path()
 }
 /// Dashboard root of one channel, for example "/tools/relay/c/doku/sandbox".
 pub(crate) fn root(relay: &Relay, provider: &str, mode: &str) -> String {

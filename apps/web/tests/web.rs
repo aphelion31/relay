@@ -17,6 +17,9 @@ impl Forward for NoHeaders {
     }
 }
 async fn setup() -> (tempfile::TempDir, axum::Router) {
+    setup_at("http://localhost:3000").await
+}
+async fn setup_at(public_url: &str) -> (tempfile::TempDir, axum::Router) {
     let dir = tempfile::tempdir().unwrap();
     let channel = Channel::open(
         Provider::Midtrans,
@@ -44,7 +47,7 @@ async fn setup() -> (tempfile::TempDir, axum::Router) {
         .await
         .unwrap();
     let app = relay_web::router(Relay::new(
-        Settings::new(TOKEN, "http://localhost:3000".into()),
+        Settings::new(TOKEN, public_url.into()),
         [channel],
     ));
     (dir, app)
@@ -211,6 +214,55 @@ async fn static_assets_have_immutable_cache_and_types() {
                 .contains("immutable")
         );
     }
+}
+
+#[tokio::test]
+async fn base_path_prefixes_urls_and_bearer_authenticates() {
+    let (_dir, app) = setup_at("https://orbit.example/tools/relay").await;
+    // The proxy strips the prefix, so requests arrive unprefixed.
+    let response = app
+        .clone()
+        .oneshot(Request::get("/").body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    assert_eq!(response.headers()["location"], "/tools/relay/sign-in");
+    let cookie = login(&app).await;
+    assert!(cookie.starts_with("relay_session="));
+    let response = app
+        .clone()
+        .oneshot(
+            Request::get("/c/midtrans/sandbox/activity")
+                .header("authorization", format!("Bearer {TOKEN}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let body = String::from_utf8(
+        to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap()
+            .to_vec(),
+    )
+    .unwrap();
+    assert!(body.contains(r#"href="/tools/relay/static/app.css?v="#));
+    assert!(body.contains(r#"href="/tools/relay/c/midtrans/sandbox/destinations""#));
+    assert!(body.contains(r#"action="/tools/relay/sign-out""#));
+    assert!(!body.contains(r#"href="/c/"#) && !body.contains(r#"="/static/"#));
+    let response = app
+        .oneshot(
+            Request::get("/c/midtrans/sandbox/activity")
+                .header(
+                    "authorization",
+                    "Bearer wrong-token-wrong-token-wrong-token",
+                )
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
 }
 
 fn test_db() -> String {

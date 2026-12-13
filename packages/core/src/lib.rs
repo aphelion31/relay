@@ -198,7 +198,9 @@ impl Channel {
 /// Process-wide settings.
 pub struct Settings {
     pub admin_token: Arc<str>,
-    /// Public origin without a trailing slash, e.g. `https://relay.example.com`.
+    /// Public base URL without a trailing slash: an origin such as
+    /// `https://relay.example.com`, optionally followed by the path prefix a
+    /// reverse proxy serves Relay under (`https://orbit.example.com/tools/relay`).
     pub public_url: String,
     pub max_age_seconds: i64,
     pub payload_retention_seconds: i64,
@@ -216,6 +218,18 @@ impl Settings {
             delivery_timeout: Duration::from_secs(10),
             worker_count: 3,
         }
+    }
+
+    /// Path prefix of `public_url` ("" at the root, "/tools/relay" behind Orbit).
+    /// The proxy strips it before the request reaches Relay, so routes stay
+    /// unprefixed; generated URLs and provider signature paths carry it.
+    pub fn base_path(&self) -> &str {
+        let rest = self
+            .public_url
+            .split_once("://")
+            .map_or(self.public_url.as_str(), |(_, rest)| rest);
+        rest.find('/')
+            .map_or("", |start| rest[start..].trim_end_matches('/'))
     }
 }
 

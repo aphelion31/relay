@@ -60,7 +60,6 @@ pub fn settings(channels: &[Channel]) -> Result<Settings> {
         .iter()
         .any(|channel| channel.mode() == Mode::Production);
     if public.host_str().is_none()
-        || public.path() != "/"
         || public.query().is_some()
         || public.fragment().is_some()
         || !public.username().is_empty()
@@ -68,9 +67,17 @@ pub fn settings(channels: &[Channel]) -> Result<Settings> {
         || !matches!(public.scheme(), "http" | "https")
         || (public.scheme() != "https" && production)
     {
-        bail!("RELAY_PUBLIC_URL must be an HTTP(S) origin, with HTTPS required in Production");
+        bail!(
+            "RELAY_PUBLIC_URL must be an HTTP(S) URL without query or credentials, with HTTPS required in Production"
+        );
     }
-    let mut settings = Settings::new(admin, public.origin().ascii_serialization());
+    // An optional path is the prefix a reverse proxy serves Relay under.
+    let public_url = format!(
+        "{}{}",
+        public.origin().ascii_serialization(),
+        public.path().trim_end_matches('/')
+    );
+    let mut settings = Settings::new(admin, public_url);
     settings.max_age_seconds = number("RELAY_CALLBACK_MAX_AGE_SECONDS", 86_400, 60, 604_800)?;
     settings.payload_retention_seconds = number("RELAY_RETENTION_DAYS", 30, 1, 365)? * 86_400;
     settings.delivery_timeout =
