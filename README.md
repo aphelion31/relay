@@ -106,6 +106,7 @@ relay/
 │   └── midtrans/              `relay-midtrans`: notification and signature
 ├── docker/                    Dockerfile
 ├── docs/                      ARCHITECTURE.md, architectures/, github/
+├── scripts/                   smoke.sh end-to-end check against a built binary
 ├── docker-compose.yaml
 └── .env.example
 ```
@@ -214,7 +215,8 @@ The DOKU and Midtrans encryption keys and secrets must differ between Sandbox an
 - **Midtrans keys.** `MIDTRANS_SERVER_KEY` becomes `MIDTRANS_PRODUCTION_SERVER_KEY`. `MIDTRANS_SERVER_SANDBOX_KEY` becomes `MIDTRANS_SANDBOX_SERVER_KEY`.
 - **Sandbox suffix.** The `-sandbox` suffix on `order_id` is gone. The mode is now sent in the `X-Relay-Environment` header.
 - **Midtrans URL.** The legacy URL `/api/v1/webhooks/midtrans` still works.
-- **DOKU database files.** They are named `doku-<mode>.sqlite3` in `RELAY_DATA_DIR`.
+- **DOKU database files.** Stop the old service, back the files up, then rename `sandbox.sqlite3` to `doku-sandbox.sqlite3` and `production.sqlite3` to `doku-production.sqlite3` in `RELAY_DATA_DIR`. Keep the same encryption keys. Relay adds its new columns on first open, so destinations, history and queued deliveries carry over. Steps are in [docs/architectures/03.DEPLOY.md](docs/architectures/03.DEPLOY.md).
+- **Web directory.** `RELAY_WEB_DIR` is gone. The dashboard is compiled into the binary.
 - **Worker setting.** `RELAY_WORKERS_PER_MODE` is now `RELAY_WORKERS_PER_CHANNEL`.
 - **Destination URLs.** Each destination must be HTTPS on a public domain. Private, loopback, link-local and `.local`, `.internal` or `.localhost` hosts are rejected.
 - **Dropped on purpose.** The `/users` CRUD and JWT login from the Go service, Swagger, and Postgres. The Go service's login had a hardcoded secret and was not used by its UI.
