@@ -73,11 +73,40 @@ pass 'DOKU direct debit notification'
 status=$(call -H "Authorization: Bearer $RELAY_ADMIN_TOKEN" "$base/api/doku/sandbox/events")
 [[ "$status" == 200 ]] && json_check 'len(v) == 1 and v[0]["reference"] == "smoke-doku" and v[0]["profile"] == "debit"' || fail 'DOKU event'
 pass 'DOKU event'
-status=$(curl -sS --max-time 10 -o /dev/null -D "$tmp/headers" -w '%{http_code}' "$base/")
-if [[ "$status" == 404 ]]; then
-  echo 'SKIP: dashboard route not available'
-elif [[ "$status" == 303 ]] && grep -qi '^location: /sign-in' "$tmp/headers"; then
-  pass 'dashboard sign-in redirect'
-else
-  fail 'dashboard sign-in redirect'
-fi
+# Check CSP on every dashboard response, including rejected mutations and assets.
+dashboard() {
+  local code
+  code=$(curl -sS --max-time 10 -o "$tmp/response" -D "$tmp/headers" -w '%{http_code}' "$@") || fail 'dashboard request failed'
+  grep -qi '^content-security-policy:' "$tmp/headers" || fail "dashboard CSP missing (HTTP $code)"
+  printf '%s' "$code"
+}
+status=$(dashboard "$base/")
+[[ "$status" == 303 ]] && grep -qi '^location: /sign-in' "$tmp/headers" || fail "GET / unauthenticated redirect (HTTP $status)"
+pass 'dashboard unauthenticated redirect and CSP'
+status=$(dashboard "$base/sign-in")
+[[ "$status" == 200 ]] && grep -qi '^content-type: text/html' "$tmp/headers" || fail "GET /sign-in HTML (HTTP $status)"
+pass 'sign-in page and CSP'
+status=$(dashboard -H 'Sec-Fetch-Site: same-origin' --data 'token=wrong' "$base/sign-in")
+[[ "$status" == 401 ]] || fail "POST /sign-in wrong token (HTTP $status)"
+pass 'wrong token rejected and CSP'
+status=$(dashboard -H 'Sec-Fetch-Site: same-origin' --data-urlencode "token=$RELAY_ADMIN_TOKEN" -c "$tmp/cookies" "$base/sign-in")
+[[ "$status" == 303 ]] && grep -Eqi '^set-cookie: relay_session=[^;]+;.*httponly' "$tmp/headers" && grep -q 'relay_session' "$tmp/cookies" || fail "POST /sign-in session cookie (HTTP $status)"
+pass 'sign-in cookie and CSP'
+status=$(dashboard -b "$tmp/cookies" "$base/")
+[[ "$status" == 303 ]] && grep -Eqi '^location: /c/[^/]+/[^/]+/activity' "$tmp/headers" || fail "GET / authenticated redirect (HTTP $status)"
+pass 'authenticated redirect and CSP'
+status=$(dashboard -b "$tmp/cookies" "$base/c/midtrans/sandbox/activity")
+[[ "$status" == 200 ]] && grep -q 'smoke-order' "$tmp/response" || fail "GET Midtrans activity (HTTP $status)"
+pass 'Midtrans activity and CSP'
+status=$(dashboard -b "$tmp/cookies" "$base/c/midtrans/sandbox/destinations")
+[[ "$status" == 200 ]] && grep -q 'Smoke' "$tmp/response" && ! grep -q 'smoke-token' "$tmp/response" || fail "GET Midtrans destinations (HTTP $status)"
+pass 'destinations and secret redaction and CSP'
+status=$(dashboard -b "$tmp/cookies" "$base/c/doku/sandbox/integration")
+[[ "$status" == 200 ]] && grep -q '/webhooks/doku/sandbox/v1.0/debit/notify' "$tmp/response" || fail "GET DOKU integration (HTTP $status)"
+pass 'DOKU integration and CSP'
+status=$(dashboard --data 'token=wrong' "$base/sign-in")
+[[ "$status" == 403 ]] || fail "POST /sign-in without same-origin proof (HTTP $status)"
+pass 'CSRF rejection and CSP'
+status=$(dashboard "$base/static/app.css")
+[[ "$status" == 200 ]] && grep -qi '^content-type: text/css' "$tmp/headers" || fail "GET /static/app.css (HTTP $status)"
+pass 'CSS asset and CSP'
