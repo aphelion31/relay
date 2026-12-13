@@ -5,22 +5,23 @@
 # Relay
 
 <p>
-  <strong>One compiled Rust binary (Axum + Tokio + SQLx/SQLite) that receives DOKU SNAP and Midtrans payment notifications, verifies signatures, records them, and fans the original body out to every destination website with retries, behind one origin with a server-rendered HTMX + Basecoat UI dashboard.</strong>
+  <strong>Payment webhook relay in one compiled Rust binary (Axum + Tokio + SQLx/PostgreSQL) that verifies DOKU SNAP and Midtrans notifications, records them, and fans the original body out to every destination website.</strong><br>
+  Relay Gateway + DOKU SNAP intake + Midtrans intake + Delivery Workers + HTMX dashboard (Basecoat UI) behind one origin on <code>:3000</code> with one PostgreSQL schema per channel, AES-256-GCM sealed destination credentials, a session-cookie admin dashboard, and an optional path prefix for embedding under a reverse proxy.
 </p>
 
 [![Last Commit](https://img.shields.io/github/last-commit/aphelion31/relay/develop?style=flat-square&logo=github)](https://github.com/aphelion31/relay/commits/develop)
+[![GitHub Stars](https://img.shields.io/github/stars/aphelion31/relay?style=flat-square&logo=github)](https://github.com/aphelion31/relay/stargazers)
 [![Release](https://img.shields.io/github/v/release/aphelion31/relay?style=flat-square&logo=github)](https://github.com/aphelion31/relay/releases)
 [![Rust](https://img.shields.io/badge/backend-Rust%20(Axum%20%2B%20Tokio)-orange?style=flat-square&logo=rust)](https://github.com/aphelion31/relay)
-[![UI](https://img.shields.io/badge/UI-HTMX%20%2B%20Basecoat-2E9B78?style=flat-square)](https://basecoatui.com)
+[![UI](https://img.shields.io/badge/UI-HTMX%20%2B%20Basecoat-2E9B78?style=flat-square)](docs/README.md)
 [![License](https://img.shields.io/badge/license-MIT-lightgrey?style=flat-square)](LICENSE)
 
 </div>
 
-> **Attribution:** Relay unifies and replaces two services:
-> - **`forwader-midtrans`** (Go, Gin, GORM, Postgres, React). Its Midtrans notification handling is ported to `packages/midtrans` and `apps/server/src/routes/midtrans.rs`.
-> - **`doku-forward-payment-axum`** (Rust, Axum, SQLite, Svelte). Its DOKU SNAP handling is ported to `packages/doku`, `packages/core` and `apps/server/src/routes/doku.rs`.
->
-> UI components come from [Basecoat UI](https://basecoatui.com), vendored under `apps/web/static/vendor`, and [HTMX](https://htmx.org), also vendored there.
+> **Attribution:** Relay unifies and replaces two legacy services:
+> - **`forwader-midtrans`** (Go, Gin, GORM, Postgres, React): the Midtrans notification handling is ported to `packages/midtrans` and `apps/server/src/routes/midtrans.rs`, mounted at `/webhooks/midtrans`.
+> - **`doku-forward-payment-axum`** (Rust, Axum, SQLite, Svelte): the DOKU SNAP handling is ported to `packages/doku`, `packages/core` and `apps/server/src/routes/doku.rs`, mounted at `/webhooks/doku/{mode}/...`. Its SQLite files are imported with [`scripts/migrate-sqlite-to-pg.py`](scripts/migrate-sqlite-to-pg.py).
+> - **Dashboard UI components** come from [Basecoat UI](https://basecoatui.com) and [HTMX](https://htmx.org), vendored under `apps/web/static/vendor` and compiled into the binary.
 
 ---
 
@@ -30,9 +31,9 @@
 
 </div>
 
-| Product | Meaning | Philosophy &amp; Role |
-| --- | --- | --- |
-| **Relay** | Estafet / stasiun pemancar ulang: menerima sinyal dari satu sumber lalu meneruskannya utuh ke banyak tujuan. | Satu pintu masuk untuk notifikasi pembayaran dari DOKU dan Midtrans, yang meneruskan body asli ke setiap website tujuan dengan retry dan jejak pengiriman. |
+| Product | Color | Root | Meaning | Philosophy &amp; Role | Mount Path |
+| --- | --- | --- | --- | --- | --- |
+| <img src="docs/brand/relay-mark.svg" alt="Relay" width="24" align="absmiddle"> **Relay** | `#153A2E` | Estafet dan stasiun pemancar ulang yang menerima sinyal dari satu sumber lalu meneruskannya ke banyak tujuan | Penerusan sinyal, keandalan, pengiriman ulang utuh | Satu pintu masuk untuk notifikasi pembayaran DOKU dan Midtrans. Setiap notifikasi diverifikasi, dicatat, lalu diteruskan dengan body aslinya ke setiap website tujuan (**Payment Webhook Relay**) | `/webhooks/*`, `/api/*`, `/` (embedded in Orbit under `/tools/relay/`, planned) |
 
 ---
 
@@ -40,132 +41,189 @@
 
 ## Workspace Crates
 
-| Path | Crate | Role | Rust source | Tests |
+| Crate | Role | Mount | Rust Source | Unit Tests |
 | --- | --- | --- | --- | --- |
-| [`apps/server`](apps/server) | `relay-server` (bin `relay`) | Config, webhook routes, JSON admin API, composition | {{LOC:relay-server}} | {{TESTS:relay-server}} |
-| [`apps/web`](apps/web) | `relay-web` | Server-rendered HTMX dashboard | {{LOC:relay-web}} | {{TESTS:relay-web}} |
-| [`packages/core`](packages/core) | `relay-core` | Channels, SQLite store, delivery workers, destination credentials | {{LOC:relay-core}} | {{TESTS:relay-core}} |
-| [`packages/doku`](packages/doku) | `relay-doku` | DOKU SNAP signatures and B2B token (pure, no I/O) | {{LOC:relay-doku}} | {{TESTS:relay-doku}} |
-| [`packages/midtrans`](packages/midtrans) | `relay-midtrans` | Midtrans notification and SHA-512 signature (pure, no I/O) | {{LOC:relay-midtrans}} | {{TESTS:relay-midtrans}} |
+| [`apps/server`](apps/server) | `relay-server` (bin `relay`): config, webhooks, JSON admin API | `/webhooks/*`, `/api/*`, `/health` | `10` `.rs` · `2,168` LOC | 17 passed |
+| [`apps/web`](apps/web) | `relay-web`: server-rendered HTMX dashboard | `/`, `/sign-in`, `/c/{provider}/{mode}/*` | `9` `.rs` · `1,754` LOC | 16 passed |
+| [`packages/core`](packages/core) | `relay-core`: channels, PostgreSQL store, delivery workers, credentials | library | `6` `.rs` · `1,615` LOC | 8 passed |
+| [`packages/doku`](packages/doku) | `relay-doku`: SNAP signatures and B2B token, pure | library | `4` `.rs` · `656` LOC | 3 passed |
+| [`packages/midtrans`](packages/midtrans) | `relay-midtrans`: notification and SHA-512 signature, pure | library | `1` `.rs` · `127` LOC | 2 passed |
+| **Full 5-Crate Workspace** | **One binary, one origin on `:3000`** | **Single origin** | **`30` `.rs` · `6,320` LOC** | **`46` passed** |
 
 </div>
 
 ---
 
-## Architecture
+<div align="center">
 
-```mermaid
-flowchart LR
-    DOKU["DOKU SNAP"] -->|webhook| WH["Webhook routes"]
-    MT["Midtrans"] -->|webhook| WH
-    WH --> V{"Verify<br/>signature and input"}
-    V -->|invalid| REJ["401 / 400"]
-    V -->|valid| CS[("Channel store<br/>SQLite per provider and mode")]
-    CS --> DW["Delivery workers<br/>per channel"]
-    DW -->|"POST original body"| D1["Destination website"]
-    DW -->|"POST original body"| D2["Destination website"]
-    ADM["Admin"] --> DASH["Dashboard<br/>HTMX + Basecoat"]
-    ADM --> API["JSON API<br/>Bearer admin token"]
-    DASH --> CS
-    API --> CS
-```
+## Quick Start
 
-## Features
+</div>
 
-- Receives DOKU SNAP callbacks (Virtual Account v1 and v1.1, Direct Debit, QRIS MPM) and Midtrans HTTP notifications.
-- Verifies each notification before it is stored: SNAP HMAC for DOKU, SHA-512 `signature_key` for Midtrans.
-- Optional DOKU B2B access-token URL. When configured, the relay also checks the RS256 bearer token on Virtual Account, v1.1 and QRIS callbacks.
-- One SQLite file per provider and mode, so Sandbox and Production never share data or history.
-- Duplicate notifications are recorded once per profile and identity.
-- Forwards the original request body to every active destination with its own Bearer token and custom headers. Credentials are encrypted with AES-256-GCM.
-- Retries network errors, 408, 425, 429 and 5xx, with manual retry for failed deliveries.
-- Server-rendered dashboard with channel switcher, activity table, destination management and integration URLs.
-- Retention: payloads are erased after `RELAY_RETENTION_DAYS`. Delivery history and deduplication records stay.
+Local run with Docker Compose, which starts PostgreSQL and Relay:
 
-## Layout tree
-
-```text
-relay/
-├── Cargo.toml                 workspace, shared dependency versions
-├── apps/
-│   ├── server/                bin `relay`, lib `relay_server`
-│   │   ├── src/main.rs        entry
-│   │   ├── src/lib.rs         from_env, router composition
-│   │   ├── src/config.rs      settings and env helpers
-│   │   ├── src/routes/api.rs      JSON admin API
-│   │   ├── src/routes/doku.rs     DOKU webhooks and B2B token
-│   │   ├── src/routes/midtrans.rs Midtrans webhook
-│   │   └── tests/             integration tests (temporary databases)
-│   └── web/                   lib `relay_web`: HTMX dashboard
-│       ├── src/               handlers and view models
-│       ├── templates/         Askama templates
-│       └── static/            app.css, app.js, vendor/
-├── packages/
-│   ├── core/                  `relay-core`: Relay, Channel, Store, worker, target
-│   ├── doku/                  `relay-doku`: SNAP signature and B2B token
-│   └── midtrans/              `relay-midtrans`: notification and signature
-├── docker/                    Dockerfile
-├── docs/                      ARCHITECTURE.md, architectures/, github/
-├── scripts/                   smoke.sh end-to-end check against a built binary
-├── docker-compose.yaml
-└── .env.example
-```
-
-## Quick start
-
-Requirements: a stable Rust toolchain with edition 2024 support, and `openssl` for generating keys.
-
-```sh
+```bash
 cp .env.example .env
+# Set POSTGRES_PASSWORD, RELAY_ADMIN_TOKEN (>= 32 visible ASCII characters) and at least one channel in .env
+# Generate values with: openssl rand -hex 32
+bun up
 ```
 
-Set `RELAY_ADMIN_TOKEN` and the channel variables in `.env`. Generate each secret with:
+- **Relay dashboard:** `http://localhost:3000/` (redirects to `/sign-in`, then to the first channel's Aktivitas page)
+- **DOKU webhook URLs:** shown on the Integrasi page of each DOKU channel (for example `http://localhost:3000/webhooks/doku/sandbox/v1.0/debit/notify`)
+- **Midtrans webhook URL:** `http://localhost:3000/webhooks/midtrans`, shown on the Integrasi page of each Midtrans channel
+- **Health check:** `http://localhost:3000/health` returns `204 No Content`
+- Compose runs two services. `postgres` (`postgres:17-alpine`) keeps its data in the named volume `relay-pgdata`. `axum` (container `relay-axum`) is built from [`docker/Dockerfile`](docker/Dockerfile) with the repository root as build context. It runs as a non-root user, publishes port `3000` on `127.0.0.1` only, and receives its `DATABASE_URL` from the `POSTGRES_*` values.
 
-```sh
-openssl rand -hex 32
-```
+<details>
+<summary><strong>Operations with bun</strong></summary>
 
-Use the output of that command for the admin token (at least 32 visible ASCII characters) and for every `*_ENCRYPTION_KEY` (64 hexadecimal characters, different for each channel).
+The root `package.json` defines the operation scripts. Each one calls `orc` when it is installed (on the VPS) and `docker compose` otherwise.
 
-Start the server:
-
-```sh
-cargo run -p relay-server
-```
-
-Open <http://127.0.0.1:3000>, enter the admin token, pick a channel, and add a destination. The dashboard is compiled into the binary, so no Node step is needed.
-
-With Docker, the compose file builds the image from the repository root and publishes port 3000 on `127.0.0.1` only:
-
-```sh
-docker compose up -d --build
-```
-
-## HTTP surface
-
-| Route | Auth | Purpose |
+| Command | With `orc` (VPS) | Without `orc` |
 | --- | --- | --- |
-| `GET /health` | none | Returns 204 when the process is serving requests. |
-| `POST /webhooks/doku/{mode}/v1.0/access-token/b2b` | DOKU RSA signature | DOKU B2B token URL (only when B2B keys are set). |
-| `POST /webhooks/doku/{mode}/v1/transfer-va/payment` | SNAP HMAC, plus B2B bearer when enabled | Virtual Account notification, v1. |
-| `POST /webhooks/doku/{mode}/v1.1/transfer-va/payment` | SNAP HMAC, plus B2B bearer when enabled | Virtual Account notification, v1.1. |
-| `POST /webhooks/doku/{mode}/v1.0/debit/notify` | SNAP HMAC | Direct Debit and e-wallet notification. |
-| `POST /webhooks/doku/{mode}/v1.0/qr/qr-mpm-notify` | SNAP HMAC, plus B2B bearer when enabled | QRIS MPM notification. |
-| `POST /webhooks/midtrans` | SHA-512 `signature_key` | Midtrans HTTP notification, both modes. |
-| `POST /api/v1/webhooks/midtrans` | SHA-512 `signature_key` | Same handler, the legacy Midtrans URL. |
-| `GET /api/channels` | `Authorization: Bearer <admin token>` | Lists channels and their public webhook URLs. |
-| `/api/{provider}/{mode}/destinations` | Bearer admin token | List and create destinations. |
-| `/api/{provider}/{mode}/destinations/{id}` | Bearer admin token | Update a destination. |
-| `/api/{provider}/{mode}/events` | Bearer admin token | List events, or delete all events. |
-| `/api/{provider}/{mode}/events/{id}` | Bearer admin token | Read or delete one event. |
-| `POST /api/{provider}/{mode}/deliveries/{id}/retry` | Bearer admin token | Requeue a failed delivery. |
-| `/`, `/sign-in`, `/c/{provider}/{mode}/...`, `/static/*` | Session cookie | Dashboard. |
+| `bun up` | `orc deploy` | `docker compose up --build --detach` |
+| `bun down` | `orc down` | `docker compose down` |
+| `bun restart` | `orc restart` | `docker compose restart` |
+| `bun logs` | `orc logs` | `docker compose logs -f --tail=<lines>`, 100 lines by default |
+| `bun rollback` | `orc rollback` | Prints that `orc` exists only on the VPS, exits with 1 |
 
-`{mode}` is `sandbox` or `production`. `{provider}` is `doku` or `midtrans`.
+`docker/vps/package.json` holds the VPS variant of the same scripts. Its `up` runs `orc up --no-pull` and `docker compose up --detach`, without a build. The VPS stack itself is described in [04.DEPLOY.md](docs/architectures/04.DEPLOY.md).
 
-## Destination contract
+</details>
 
-Each forwarded request is a `POST` with the original notification bytes and `Content-Type: application/json`. The destination's own credentials come first, then the relay headers, then the provider headers.
+<details>
+<summary><strong>Local Bare-Metal Development &amp; Environment Variables</strong></summary>
+
+```bash
+# 1. Create the environment file. Set RELAY_ADMIN_TOKEN, DATABASE_URL and one channel
+cp .env.example .env
+
+# 2. Run the relay on 127.0.0.1:3000 (RELAY_BIND default). DATABASE_URL must point to a PostgreSQL server
+cargo run -p relay-server
+
+# 3. Check the workspace before a commit (the tests need RELAY_TEST_DATABASE_URL, see below)
+cargo fmt --all --check
+cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo test --locked --workspace
+```
+
+| Env | Default | Purpose |
+| --- | --- | --- |
+| `RELAY_ADMIN_TOKEN` | none, required | Admin token for the dashboard (session cookie or Bearer) and the JSON API. At least 32 visible ASCII characters. |
+| `DATABASE_URL` | none, required | PostgreSQL connection. Every channel uses one schema in this database. Compose builds it from `POSTGRES_*`. |
+| `RELAY_DB_SCHEMA_PREFIX` | empty | Optional prefix for the channel schema names (`<prefix><provider>_<mode>`). Up to 32 lowercase letters, digits or underscores. |
+| `RELAY_BIND` | `127.0.0.1:3000` | Listen address. The Docker image sets `0.0.0.0:3000`. |
+| `RELAY_PUBLIC_URL` | `http://localhost:3000` | Public origin, optionally with a path prefix such as `https://orbit.circleit.dev/tools/relay`. No query, fragment or credentials. HTTPS is required when a production channel exists. |
+| `RELAY_CALLBACK_MAX_AGE_SECONDS` | `86400` | Largest accepted age of a DOKU callback timestamp (60 to 604800). |
+| `RELAY_TIMEOUT_SECONDS` | `10` | Timeout for DNS and each destination request (1 to 60). |
+| `RELAY_WORKERS_PER_CHANNEL` | `3` | Delivery workers per channel (1 to 12). |
+| `RELAY_RETENTION_DAYS` | `30` | Days before a finished event's payload is erased (1 to 365). |
+| `DOKU_{SANDBOX,PRODUCTION}_CLIENT_ID` | none | DOKU client ID. Set with the secret and encryption key, or leave all three unset. |
+| `DOKU_{SANDBOX,PRODUCTION}_SECRET_KEY` | none | DOKU secret for SNAP HMAC. Must differ between modes. |
+| `DOKU_{SANDBOX,PRODUCTION}_ENCRYPTION_KEY` | none | 64 hexadecimal characters (AES-256). Must differ per channel. |
+| `DOKU_{SANDBOX,PRODUCTION}_B2B_DOKU_PUBLIC_KEY_FILE` | none | Optional. PEM file with the DOKU public key. Set all four B2B variables together. |
+| `DOKU_{SANDBOX,PRODUCTION}_B2B_MERCHANT_PRIVATE_KEY_FILE` | none | Optional. PEM file with the merchant private key. |
+| `DOKU_{SANDBOX,PRODUCTION}_B2B_MERCHANT_PUBLIC_KEY_FILE` | none | Optional. PEM file with the merchant public key. |
+| `DOKU_{SANDBOX,PRODUCTION}_B2B_CLIENT_KEY` | client ID | Optional `X-CLIENT-KEY` value for the B2B token. |
+| `MIDTRANS_{SANDBOX,PRODUCTION}_SERVER_KEY` | none | Midtrans server key for SHA-512 signature checks. Set with the encryption key, or leave both unset. |
+| `MIDTRANS_{SANDBOX,PRODUCTION}_ENCRYPTION_KEY` | none | 64 hexadecimal characters (AES-256). Must differ per channel. |
+| `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `RELAY_PORT` | `relay`, required, `db_relay`, `3000` | Compose only. The password is required. `RELAY_PORT` is the host port on `127.0.0.1`. |
+
+</details>
+
+---
+
+<div align="center">
+
+## Path Prefix &amp; Orbit Embed
+
+</div>
+
+`RELAY_PUBLIC_URL` may carry a path prefix when a reverse proxy serves Relay under one. The routes stay unprefixed, and the proxy strips the prefix before the request reaches Relay. Relay adds the prefix to every URL it generates: links, assets, redirects, the session cookie path and the path that DOKU signs. For example, with `RELAY_PUBLIC_URL=https://orbit.circleit.dev/tools/relay`, the DOKU signature covers `/tools/relay/webhooks/doku/...`.
+
+The dashboard accepts the session cookie, or `Authorization: Bearer <RELAY_ADMIN_TOKEN>`. The Bearer form lets a proxy that has already checked the user pass the request through without a second sign-in.
+
+Planned embed in Orbit, following the Polaris pattern. **Status: design only, not yet live.**
+
+| Path under Orbit | Access | Note |
+| --- | --- | --- |
+| `/tools/relay/webhooks/*` | Public | Provider callbacks reach Relay as `/webhooks/*` after the prefix is stripped |
+| `/tools/relay/health` | Public | Reaches `/health` |
+| All other `/tools/relay/*` | Orbit SuperAdmin | Orbit injects the admin Bearer token |
+
+---
+
+<div align="center">
+
+## Benchmarks &amp; Footprint
+
+</div>
+
+Measured on the current five-crate workspace and a `--release` build. The
+legacy baseline is the two services this repository replaces.
+
+### Codebase &amp; Binary Size
+
+| Dimension | Unified 5-Crate Relay Workspace | Notes |
+| --- | --- | --- |
+| **Backend Rust source** | **`6,320` LOC** across **`30` `.rs` files** | `relay-server` (`2,168`) + `relay-web` (`1,754`) + `relay-core` (`1,615`) + `relay-doku` (`656`) + `relay-midtrans` (`127`) |
+| **Static release binary** | Stripped, statically linked x86-64 musl build | Built on macOS with `cargo zigbuild`, see [04.DEPLOY.md](docs/architectures/04.DEPLOY.md). Size not re-measured after the PostgreSQL change. |
+| **Container image** | `8.22 MB` (Alpine runtime, one binary) | Measured for the image in [`docker/Dockerfile`](docker/Dockerfile) |
+| **Frontend &amp; embedded UI** | **Server-rendered HTML + vendored Basecoat CSS and HTMX** | Assets are compiled into the binary, no Node.js at build or run time |
+
+### Runtime &amp; Integration Overhead
+
+| Dimension | Legacy Two-Service Stack | Unified Relay |
+| --- | --- | --- |
+| **Runtime processes** | Go (Gin + GORM) API + Postgres for `forwader-midtrans`; Rust (Axum) API + SQLite for `doku-forward-payment-axum`; a React build and a Svelte build | **One `relay` process** on `:3000`, with one PostgreSQL schema per channel |
+| **Deployments** | Two services, two dashboards, two sets of keys | One container, one dashboard, one set of channel keys per provider and mode |
+| **Build tooling at build time** | Go toolchain, Node for React and Svelte builds, Rust toolchain | Rust toolchain only. Zero Node at build or run time. |
+| **Storage** | Postgres for Midtrans, SQLite for DOKU | PostgreSQL only, one database with one schema per provider and mode |
+| **Credentials at rest** | Plain settings in environment variables and the database | AES-256-GCM sealed destination credentials, one key per channel |
+
+---
+
+<div align="center">
+
+## Screenshots
+
+Captured against a running relay with throwaway sandbox credentials.
+
+<table>
+  <tr>
+    <td align="center"><a href="docs/screenshots/sign-in.png"><img src="docs/screenshots/sign-in.png" alt="Relay sign-in page with the admin token field" width="440" /></a><br>Sign-in (<code>/sign-in</code>)</td>
+    <td align="center"><a href="docs/screenshots/activity.png"><img src="docs/screenshots/activity.png" alt="Relay Aktivitas page listing notifications with delivery status badges" width="440" /></a><br>Aktivitas (<code>/c/{provider}/{mode}/activity</code>)</td>
+  </tr>
+  <tr>
+    <td align="center"><a href="docs/screenshots/event-detail.png"><img src="docs/screenshots/event-detail.png" alt="Relay event detail dialog with delivery attempts and payload" width="440" /></a><br>Event detail and retry</td>
+    <td align="center"><a href="docs/screenshots/destinations.png"><img src="docs/screenshots/destinations.png" alt="Relay Website tujuan table of destinations" width="440" /></a><br>Website tujuan (<code>/c/{provider}/{mode}/destinations</code>)</td>
+  </tr>
+  <tr>
+    <td align="center"><a href="docs/screenshots/destination-form.png"><img src="docs/screenshots/destination-form.png" alt="Relay destination create and edit dialog" width="440" /></a><br>Destination form</td>
+    <td align="center"><a href="docs/screenshots/integration.png"><img src="docs/screenshots/integration.png" alt="Relay Integrasi page with webhook URLs and forwarded headers" width="440" /></a><br>Integrasi (<code>/c/{provider}/{mode}/integration</code>)</td>
+  </tr>
+</table>
+
+</div>
+
+---
+
+## Verified Webhook Intake
+
+Each DOKU SNAP route checks the partner ID, the callback timestamp window (up to 300 seconds in the future and no older than `RELAY_CALLBACK_MAX_AGE_SECONDS`), the HMAC-SHA512 `X-SIGNATURE` and, when B2B keys are set, the RS256 bearer token from the relay's own access-token URL. Midtrans notifications are checked with `hex(sha512(order_id + status_code + gross_amount + server_key))` in constant time. The production key is tried first, so one URL serves both modes. A notification that matches neither key is refused with 401 and is not recorded. Verified notifications are stored once per profile and identity, so repeats do not create a second event.
+
+## Dashboard
+
+The dashboard is server-rendered. The shared layout has one dialog root, `<div id="dialog-root">`. HTMX loads the event detail and the destination form into that root. A dialog that opens itself removes itself from the root when it closes.
+
+- **Aktivitas** lists the events of one channel with the columns Waktu, Referensi, Status pembayaran, Jumlah, Pelanggan, Pengiriman and a Detail button. The Profil column appears only when the channel has more than one profile. The external ID is not a table column. It is in the detail dialog.
+- **Filters** are the search box and Status pengiriman. The Profil filter appears only when the channel has more than one profile.
+- **Detail dialog** shows the event fields, including the external ID and profile, then each delivery with its attempts, last HTTP status and outcome, the payload, and the actions Kirim ulang and Hapus.
+
+## Fan-Out Delivery &amp; Retries
+
+Every accepted notification is queued for each active destination in the same transaction. Each request is a `POST` with the original bytes and `Content-Type: application/json`, the destination's Bearer token or custom headers, then the relay headers and the provider headers listed in [03.PROVIDERS-COMPAT.md](docs/architectures/03.PROVIDERS-COMPAT.md).
 
 | Header | Value |
 | --- | --- |
@@ -177,73 +235,50 @@ Each forwarded request is a `POST` with the original notification bytes and `Con
 | `X-Relay-Delivery-Id` | Stable ID for one notification and one destination, kept across retries |
 | `X-Relay-Timestamp` | Time of this attempt, RFC 3339 |
 
-Provider headers added after these are listed in [docs/architectures/02.PROVIDERS.md](docs/architectures/02.PROVIDERS.md).
+Destinations should deduplicate on `X-Relay-Delivery-Id`, store the result of processing atomically with that key, and then reply with a 2xx status. A successful attempt can still repeat when the response is lost.
 
-**Idempotency:** use `X-Relay-Delivery-Id` as the deduplication key before you process a payment. Store the result atomically with that key, then reply with a 2xx status. A successful attempt can still repeat if the response is lost.
+Network errors, HTTP 408, 425, 429 and 5xx are retried after 30 seconds, 2 minutes and 10 minutes, for four attempts in total. Other 4xx responses are final. A final failure can be retried from the dashboard while its payload is stored and the destination is active, and a retry uses the destination's current URL and credentials.
 
-**Retry schedule:** the first attempt fails with a network error, HTTP 408, 425, 429 or 5xx. The relay then retries after 30 seconds, 2 minutes and 10 minutes, which makes four attempts in total. Other 4xx responses are final. A final failure can be retried from the dashboard while its payload is still stored and the destination is active. A retry uses the destination URL and credentials that are current at the time of the retry.
+## Sandbox / Production Isolation &amp; AES-256-GCM Credentials
 
-## Configuration
+Each provider and mode is a separate channel with its own PostgreSQL schema (`doku_sandbox`, `doku_production`, `midtrans_sandbox`, `midtrans_production`, with `RELAY_DB_SCHEMA_PREFIX` in front when it is set), its own encryption key and its own destination list. Destination Bearer tokens and custom header values are sealed with AES-256-GCM before they reach the database. Edits create a new revision, and the dashboard shows header names but never their values. Secrets are not logged.
 
-Defaults and ranges come from `apps/server/src/config.rs`. A channel exists when all of its required variables are set. A partial set stops the server at startup.
-
-| Variable | Default | Range or rule |
-| --- | --- | --- |
-| `RELAY_ADMIN_TOKEN` | none, required | At least 32 visible ASCII characters |
-| `RELAY_BIND` | `127.0.0.1:3000` | Socket address. The Docker image sets `0.0.0.0:3000`. |
-| `RELAY_PUBLIC_URL` | `http://localhost:3000` | HTTP(S) origin without path. HTTPS is required when any production channel exists. |
-| `RELAY_DATA_DIR` | `data` | Directory, created when missing |
-| `RELAY_CALLBACK_MAX_AGE_SECONDS` | `86400` | 60 to 604800 |
-| `RELAY_TIMEOUT_SECONDS` | `10` | 1 to 60, applies to DNS and each destination request |
-| `RELAY_WORKERS_PER_CHANNEL` | `3` | 1 to 12 |
-| `RELAY_RETENTION_DAYS` | `30` | 1 to 365 |
-| `DOKU_{SANDBOX,PRODUCTION}_CLIENT_ID` | none | Set with the secret and encryption key, or leave all three unset |
-| `DOKU_{SANDBOX,PRODUCTION}_SECRET_KEY` | none | DOKU secret key. Must differ between modes. |
-| `DOKU_{SANDBOX,PRODUCTION}_ENCRYPTION_KEY` | none | 64 hexadecimal characters, different per channel |
-| `DOKU_{SANDBOX,PRODUCTION}_B2B_DOKU_PUBLIC_KEY_FILE` | none | Optional. PEM file or inline PEM. Set all four B2B variables together. |
-| `DOKU_{SANDBOX,PRODUCTION}_B2B_MERCHANT_PRIVATE_KEY_FILE` | none | Optional. Merchant RSA private key. |
-| `DOKU_{SANDBOX,PRODUCTION}_B2B_MERCHANT_PUBLIC_KEY_FILE` | none | Optional. Merchant RSA public key. |
-| `DOKU_{SANDBOX,PRODUCTION}_B2B_CLIENT_KEY` | Client ID | Optional `X-CLIENT-KEY` value. |
-| `MIDTRANS_{SANDBOX,PRODUCTION}_SERVER_KEY` | none | Set with the encryption key, or leave both unset |
-| `MIDTRANS_{SANDBOX,PRODUCTION}_ENCRYPTION_KEY` | none | 64 hexadecimal characters, different per channel |
-
-The DOKU and Midtrans encryption keys and secrets must differ between Sandbox and Production.
-
-## Migrating from the two legacy services
+## Migrating from the Legacy Services
 
 - **Legacy env targets.** `*_WEBHOOK_URL` and `*_WEBHOOK_TOKEN` pairs, and the n8n `api_key` target, are no longer read from the environment. Create them as destinations in the dashboard instead. Use a Bearer token, or a custom header named `api_key` for n8n.
 - **Midtrans keys.** `MIDTRANS_SERVER_KEY` becomes `MIDTRANS_PRODUCTION_SERVER_KEY`. `MIDTRANS_SERVER_SANDBOX_KEY` becomes `MIDTRANS_SANDBOX_SERVER_KEY`.
 - **Sandbox suffix.** The `-sandbox` suffix on `order_id` is gone. The mode is now sent in the `X-Relay-Environment` header.
 - **Midtrans URL.** The legacy URL `/api/v1/webhooks/midtrans` still works.
-- **DOKU database files.** Stop the old service, back the files up, then rename `sandbox.sqlite3` to `doku-sandbox.sqlite3` and `production.sqlite3` to `doku-production.sqlite3` in `RELAY_DATA_DIR`. Keep the same encryption keys. Relay adds its new columns on first open, so destinations, history and queued deliveries carry over. Steps are in [docs/architectures/03.DEPLOY.md](docs/architectures/03.DEPLOY.md).
-- **Web directory.** `RELAY_WEB_DIR` is gone. The dashboard is compiled into the binary.
+- **DOKU database files.** Import each legacy SQLite file once into its PostgreSQL channel schema with `scripts/migrate-sqlite-to-pg.py`. The steps are in [04.DEPLOY.md](docs/architectures/04.DEPLOY.md#migrating-the-legacy-doku-database).
 - **Worker setting.** `RELAY_WORKERS_PER_MODE` is now `RELAY_WORKERS_PER_CHANNEL`.
 - **Destination URLs.** Each destination must be HTTPS on a public domain. Private, loopback, link-local and `.local`, `.internal` or `.localhost` hosts are rejected.
-- **Dropped on purpose.** The `/users` CRUD and JWT login from the Go service, Swagger, and Postgres. The Go service's login had a hardcoded secret and was not used by its UI.
+- **Dropped on purpose.** The `/users` CRUD and JWT login from the Go service, and Swagger. The Go service's login had a hardcoded secret and was not used by its UI.
 
-## Verification commands
+---
 
-```sh
-cargo fmt --all --check
-cargo clippy --workspace --all-targets --locked -- -D warnings
-cargo test --workspace --locked
+## Documentation &amp; Verification
+
+- Full documentation index: [`docs/README.md`](docs/README.md) · Architecture: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) · Git &amp; PR rules: [`docs/github/`](docs/github/)
+- Setup repo hooks after cloning:
+
+```bash
+git config core.hooksPath .githooks
+scripts/new-branch.sh feat-my-change   # cuts RLY-NNN/feat-my-change from origin/develop
 ```
 
-The same three commands run in `.github/workflows/ci.yml`.
+The tests and the smoke script need a throwaway PostgreSQL 17 server. Point `RELAY_TEST_DATABASE_URL` at it. Each test creates its own schemas under a prefix unique to that test, and no test drops a schema or a database. Use a server you can delete afterwards, and never a server that holds data.
 
-## Documentation
+Verified across all 5 crates:
 
-| Document | Covers |
-| --- | --- |
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Short index and the rules that must not break |
-| [docs/architectures/01.STRUCTURE-PROJECT.md](docs/architectures/01.STRUCTURE-PROJECT.md) | Crates, dependency direction, request paths |
-| [docs/architectures/02.PROVIDERS.md](docs/architectures/02.PROVIDERS.md) | DOKU and Midtrans flows, forward headers, adding a provider |
-| [docs/architectures/03.DEPLOY.md](docs/architectures/03.DEPLOY.md) | Container, volume, reverse proxy, health check, backups |
-| [docs/github/01.GIT-COMMIT.md](docs/github/01.GIT-COMMIT.md) | Commit format |
-| [docs/github/02.GIT-BRANCH.md](docs/github/02.GIT-BRANCH.md) | `RLY-NNN/*` branches |
-| [docs/github/03.GIT-PR-FLOW.md](docs/github/03.GIT-PR-FLOW.md) | Pull requests, version bump, release |
-| [AGENTS.md](AGENTS.md) | Guide for AI agents working in this repository |
+```bash
+export RELAY_TEST_DATABASE_URL=postgres://postgres:password@127.0.0.1:5432/postgres
+cargo fmt --all --check
+cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo test --locked --workspace  # 46 passed, 0 failed
+cargo build --locked -p relay-server
+scripts/smoke.sh target/debug/relay   # starts a relay and checks webhooks, the dashboard and CSP
+```
 
-## License
+## License &amp; Credits
 
-MIT. See [LICENSE](LICENSE).
+Relay is licensed under **MIT** (see [`LICENSE`](LICENSE)). The vendored Basecoat UI and HTMX files keep their own upstream licences. Their package metadata was not checked for this document, so no licence name is stated for them here.

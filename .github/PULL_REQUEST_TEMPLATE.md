@@ -22,7 +22,7 @@ Commands run and what they showed (`cargo fmt --all --check`, `cargo clippy --wo
 - [ ] PR title follows Conventional Commits (`feat: ...`, `fix: ...`)
 - [ ] No AI co-author lines in commits (AI use may be disclosed here instead)
 - [ ] Every webhook is still verified (DOKU SNAP HMAC / B2B token, Midtrans SHA-512) before anything is stored or forwarded
-- [ ] Sandbox and Production stay isolated (own SQLite file, own keys), and destination credentials never appear in responses, HTML or logs
+- [ ] Sandbox and Production stay isolated (own PostgreSQL schema, own keys), and destination credentials never appear in responses, HTML or logs
 - [ ] I have performed a self-review of my code
 - [ ] I have updated the documentation where needed
 - [ ] New and existing tests pass locally

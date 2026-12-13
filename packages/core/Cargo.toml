@@ -1,6 +1,6 @@
 # Purpose: Provider-agnostic relay engine: channels, store, destination credentials, delivery workers.
 # Caller: apps/server, apps/web.
-# Dependencies: SQLite (sqlx), reqwest, AES-256-GCM.
+# Dependencies: PostgreSQL (sqlx), reqwest, AES-256-GCM.
 # Main functions: Relay, Channel, Store, Forward.
 # Side effects: None.
 [package]
