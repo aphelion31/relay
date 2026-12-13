@@ -102,7 +102,7 @@ async fn lists_endpoint_urls_with_public_prefix() {
     assert!(html.contains(&format!(
         "value=\"{PUBLIC}/webhooks/doku/production/v1/transfer-va/payment\""
     )));
-    assert!(html.contains("data-copy=\"#endpoint-1\""));
+    assert!(html.contains("data-copy-from=\"#endpoint-1\""));
 }
 
 #[tokio::test]

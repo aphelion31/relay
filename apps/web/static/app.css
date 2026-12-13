@@ -3,36 +3,33 @@
 
 /* Theme. Basecoat reads these tokens; every colour and font below goes through them. */
 :root {
-  --background: #f6f5ec;
+  --background: #f5f4ea;
   --foreground: #1f2410;
-  --card: #ffffff;
+  --card: #fbfaf3;
   --card-foreground: var(--foreground);
-  --popover: #ffffff;
+  --popover: #fdfcf7;
   --popover-foreground: var(--foreground);
   --primary: #65701f;
-  --primary-foreground: #ffffff;
-  --secondary: #ebecdd;
+  --primary-foreground: #fdfcf7;
+  --secondary: #e7e8d3;
   --secondary-foreground: var(--foreground);
-  --muted: #f0f0e4;
-  --muted-foreground: #5c6347;
-  --accent: #e9ebd6;
+  --muted: #ecebdc;
+  --muted-foreground: #5a6144;
+  --accent: #e2e5c9;
   --accent-foreground: var(--foreground);
-  --border: #dfe0cf;
-  --input: #d2d4be;
+  --destructive: #a63a22;
+  --border: #dbdcc6;
+  --input: #cdcfb4;
   --ring: #7d8a2a;
-  --sidebar: #eeeee2;
+  --sidebar: #edecdf;
   --sidebar-foreground: var(--foreground);
-  --sidebar-accent: #e0e3c8;
+  --sidebar-accent: #dfe2c5;
   --sidebar-accent-foreground: var(--foreground);
   --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
   --font-sans: system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
   --radius: 0.5rem;
-  --state-succeeded: #dceecf;
-  --state-failed: #f8d9d4;
-  --state-queued: #e9e8d5;
-  --state-sending: #dbe8ed;
-  --state-canceled: #e5e7e4;
 }
 
 html,
@@ -86,7 +83,12 @@ pre {
   padding: 16px;
 }
 
-.sidebar header .select {
+.sidebar header .brand {
+  margin-bottom: 8px;
+}
+
+.sidebar header .select,
+.sidebar header .select > button {
   width: 100%;
 }
 
@@ -144,10 +146,12 @@ pre {
 
 .stack {
   display: grid;
+  /* Scroll containers inside (tables, code) keep their height when the dialog body scrolls. */
+  grid-auto-rows: max-content;
   gap: 16px;
 }
 
-/* Tables */
+/* Filters. Basecoat select and combobox fill their field. */
 .toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -164,43 +168,89 @@ pre {
   flex: 1 1 280px;
 }
 
-.card-table {
-  overflow: hidden;
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+.toolbar .select,
+.toolbar .select > button,
+.toolbar .combobox {
+  width: 100%;
 }
 
-.table-container {
-  overflow-x: auto;
+/* Tables. A table that fills a Basecoat card runs edge to edge; its colours are the theme tokens. */
+.card:has(> .table-container) {
+  gap: 0;
+  padding-block: 0;
 }
 
-.table td,
-.table th {
-  white-space: nowrap;
+.card > .table-container {
+  padding-inline: 0;
 }
 
-.table .amount {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
+.card > .table-container :is(th, td):first-child {
+  padding-inline-start: 16px;
 }
 
-.pagination {
-  display: flex;
+.card > .table-container :is(th, td):last-child {
+  padding-inline-end: 16px;
+}
+
+.card:has(> .table-container) > footer {
   justify-content: flex-end;
-  gap: 8px;
-  padding: 12px 16px;
+  padding: 8px 16px;
   border-top: 1px solid var(--border);
 }
 
-.state-succeeded { background: var(--state-succeeded); }
-.state-failed { background: var(--state-failed); }
-.state-queued { background: var(--state-queued); }
-.state-sending { background: var(--state-sending); }
-.state-canceled { background: var(--state-canceled); }
+.table thead tr,
+.table thead tr:hover {
+  background: var(--muted);
+}
+
+.table thead th {
+  color: var(--muted-foreground);
+}
+
+.table .amount {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.table .actions {
+  text-align: end;
+}
+
+/* Key and value rows, and cells that hold sentences, wrap. */
+.table[data-layout] td {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.table[data-layout="details"] th {
+  width: 11rem;
+  color: var(--muted-foreground);
+  font-weight: 400;
+}
+
+.badges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+/* The one badge tone Basecoat lacks, mixed from the theme primary like its destructive tone. */
+.badge[data-variant="success"] {
+  background: color-mix(in oklab, var(--primary) 14%, transparent);
+  color: var(--primary);
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
 
 /* Dialogs and forms */
-.dialog.wide > div {
+.dialog[data-width="wide"] > div {
   max-width: 44rem;
 }
 
@@ -212,44 +262,18 @@ pre {
   font-weight: 600;
 }
 
-.details {
-  display: grid;
-  grid-template-columns: 10rem minmax(0, 1fr);
-  gap: 8px 24px;
-}
-
-.details dt,
 .hint {
   color: var(--muted-foreground);
 }
 
-.details dd {
+.item-group {
   margin: 0;
-  overflow-wrap: anywhere;
+  padding: 0;
+  list-style: none;
 }
 
-.delivery {
-  display: grid;
-  gap: 12px;
-  padding-top: 12px;
-  border-top: 1px solid var(--border);
-}
-
-.delivery-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.payload {
+.code-block > pre {
   max-height: 320px;
-  padding: 12px;
-  overflow: auto;
-  background: var(--muted);
-  border-radius: calc(var(--radius) - 2px);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
 }
 
 .header-row {
@@ -259,14 +283,9 @@ pre {
   gap: 12px;
 }
 
-.copy-row {
-  display: flex;
+.header-row .label {
+  display: grid;
   gap: 8px;
-}
-
-.copy-row .input {
-  flex: 1;
-  min-width: 0;
 }
 
 /* Sign-in and not found */
@@ -298,6 +317,10 @@ pre {
 
   .header-row {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .toolbar .field {
+    flex: 1 1 100%;
   }
 }
 

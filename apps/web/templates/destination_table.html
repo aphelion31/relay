@@ -1,4 +1,4 @@
-<div id="destinations-table" class="card-table">
+<div id="destinations-table" class="card">
   {% if destinations.is_empty() %}
   <section class="empty">
     <header>
@@ -24,11 +24,13 @@
           <td>{{ destination.name }}</td>
           <td class="mono">{{ destination.url }}</td>
           <td>
-            {% if destination.has_bearer %}<span class="badge" data-variant="secondary">Bearer</span>{% endif %}
-            {% for name in destination.header_names %}<span class="badge" data-variant="outline">{{ name }}</span> {% endfor %}
+            <span class="badges">
+              {% if destination.has_bearer %}<span class="badge" data-variant="secondary">Bearer</span>{% endif %}
+              {% for name in destination.header_names %}<span class="badge" data-variant="outline">{{ name }}</span>{% endfor %}
+            </span>
           </td>
-          <td>{% if destination.active %}<span class="badge state-succeeded" data-variant="secondary">Aktif</span>{% else %}<span class="badge" data-variant="secondary">Nonaktif</span>{% endif %}</td>
-          <td><button type="button" class="btn" data-variant="outline" data-size="sm" hx-get="{{ root }}/destinations/{{ destination.id }}/edit" hx-target="#dialog-root" hx-swap="innerHTML">Edit</button></td>
+          <td>{% if destination.active %}<span class="badge" data-variant="success">Aktif</span>{% else %}<span class="badge" data-variant="outline">Nonaktif</span>{% endif %}</td>
+          <td class="actions"><button type="button" class="btn" data-variant="outline" data-size="sm" hx-get="{{ root }}/destinations/{{ destination.id }}/edit" hx-target="#dialog-root" hx-swap="innerHTML">Edit</button></td>
         </tr>
         {% endfor %}
       </tbody>

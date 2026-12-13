@@ -16,9 +16,9 @@
   {% for endpoint in endpoints %}
   <div role="group" class="field">
     <label for="{{ endpoint.id }}">{{ endpoint.label }}</label>
-    <div class="copy-row">
-      <input id="{{ endpoint.id }}" class="input mono" type="text" value="{{ endpoint.url }}" readonly>
-      <button type="button" class="btn" data-variant="outline" data-copy="#{{ endpoint.id }}">Salin</button>
+    <div class="input-group">
+      <input id="{{ endpoint.id }}" class="mono" type="text" value="{{ endpoint.url }}" readonly>
+      <button type="button" class="btn" data-variant="ghost" data-size="sm" data-align="end" data-copy-from="#{{ endpoint.id }}">Salin</button>
     </div>
   </div>
   {% endfor %}
@@ -27,9 +27,9 @@
 <section class="section" aria-labelledby="headers-heading">
   <h2 id="headers-heading">Header yang diterima website tujuan</h2>
   <p>Setiap penerusan memakai metode POST dengan body JSON asli dari penyedia.</p>
-  <div class="card-table">
+  <div class="card">
     <div class="table-container">
-      <table class="table">
+      <table class="table" data-layout="wrap">
         <thead>
           <tr>
             <th>Header</th>

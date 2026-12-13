@@ -38,7 +38,7 @@ struct DeliveryView {
     id: String,
     name: String,
     state: String,
-    code: String,
+    variant: &'static str,
     attempts: i64,
     status: String,
     outcome: String,
@@ -51,6 +51,7 @@ struct Data {
     rows: Vec<Row>,
     search: String,
     status: String,
+    status_label: String,
     profile: String,
     profiles: Vec<String>,
     previous: u32,
@@ -84,6 +85,16 @@ fn label(state: &str) -> &str {
         "failed" => "Gagal",
         "canceled" => "Dibatalkan",
         _ => state,
+    }
+}
+/// Basecoat badge variant for a delivery state. "success" is the one tone
+/// app.css adds, built from the theme primary the way Basecoat builds "destructive".
+fn variant(state: &str) -> &'static str {
+    match state {
+        "succeeded" => "success",
+        "failed" => "destructive",
+        "sending" => "secondary",
+        _ => "outline",
     }
 }
 fn outcome(value: &str) -> &str {
@@ -124,7 +135,7 @@ fn row(event: relay_core::Event) -> Row {
                     id: d.id,
                     name: d.destination_name,
                     state: label(&d.state).into(),
-                    code: d.state,
+                    variant: variant(&d.state),
                     attempts: d.attempts,
                     status: d.last_status.map(|s| s.to_string()).unwrap_or_default(),
                     outcome: d.outcome.as_deref().map(outcome).unwrap_or_default().into(),
@@ -160,6 +171,11 @@ async fn data(relay: &Relay, p: &str, m: &str, f: Filters) -> Option<Data> {
         root: shell::root(relay, p, m),
         rows: events.into_iter().map(row).collect(),
         search,
+        status_label: if status.is_empty() {
+            "Semua status".into()
+        } else {
+            label(&status).into()
+        },
         status,
         profile,
         profiles: c.store().profiles().await.ok()?,

@@ -1,45 +1,77 @@
-<dialog class="dialog wide" data-autoshow aria-labelledby="event-title">
+<dialog class="dialog" data-width="wide" data-autoshow aria-labelledby="event-title" aria-describedby="event-reference">
   <div>
     <header>
       <h2 id="event-title">Detail notifikasi</h2>
-      <p class="mono">{{ row.reference }}</p>
+      <p id="event-reference" class="mono">{{ row.reference }}</p>
     </header>
     <section class="stack">
-      <dl class="details">
-        <dt>Waktu</dt><dd><time datetime="{{ row.iso }}">{{ row.time }}</time></dd>
-        <dt>Profil</dt><dd>{{ row.profile }}</dd>
-        <dt>ID eksternal</dt><dd class="mono">{{ row.external_id }}</dd>
-        <dt>Status pembayaran</dt><dd>{{ row.payment_status }}</dd>
-        <dt>Jumlah</dt><dd>{{ row.amount }}</dd>
-        <dt>Pelanggan</dt><dd>{{ row.customer }}</dd>
-      </dl>
+      <div class="table-container">
+        <table class="table" data-layout="details">
+          <tbody>
+            <tr><th scope="row">Waktu</th><td><time datetime="{{ row.iso }}">{{ row.time }}</time></td></tr>
+            <tr><th scope="row">Profil</th><td>{{ row.profile }}</td></tr>
+            <tr><th scope="row">ID eksternal</th><td class="mono">{{ row.external_id }}</td></tr>
+            <tr><th scope="row">Status pembayaran</th><td>{{ row.payment_status }}</td></tr>
+            <tr><th scope="row">Jumlah</th><td>{{ row.amount }}</td></tr>
+            <tr><th scope="row">Pelanggan</th><td>{{ row.customer }}</td></tr>
+          </tbody>
+        </table>
+      </div>
       <h3>Pengiriman</h3>
       {% if row.deliveries.is_empty() %}
       <p class="hint">Tidak ada website tujuan aktif saat notifikasi ini diterima</p>
+      {% else %}
+      <ul class="item-group">
+        {% for delivery in row.deliveries %}
+        <li>
+          <article class="item" data-variant="outline" data-size="sm">
+            <section>
+              <h4>{{ delivery.name }}</h4>
+              <p>Percobaan {{ delivery.attempts }}{% if !delivery.status.is_empty() %}, respons terakhir HTTP {{ delivery.status }}{% endif %}</p>
+              {% if !delivery.outcome.is_empty() %}<p>{{ delivery.outcome }}</p>{% endif %}
+              {% if !delivery.next.is_empty() %}<p>Percobaan berikutnya <time datetime="{{ delivery.next_iso }}">{{ delivery.next }}</time></p>{% endif %}
+            </section>
+            <div>
+              <span class="badge" data-variant="{{ delivery.variant }}">{{ delivery.state }}</span>
+              {% if delivery.retry %}
+              <button type="button" class="btn" data-variant="outline" data-size="sm" hx-post="{{ root }}/deliveries/{{ delivery.id }}/retry" hx-swap="none">Kirim ulang</button>
+              {% endif %}
+            </div>
+          </article>
+        </li>
+        {% endfor %}
+      </ul>
       {% endif %}
-      {% for delivery in row.deliveries %}
-      <div class="delivery">
-        <div class="delivery-head">
-          <strong>{{ delivery.name }}</strong>
-          <span class="badge state-{{ delivery.code }}" data-variant="secondary">{{ delivery.state }}</span>
-        </div>
-        <dl class="details">
-          <dt>Percobaan</dt><dd>{{ delivery.attempts }}</dd>
-          {% if !delivery.status.is_empty() %}<dt>Respons terakhir</dt><dd>HTTP {{ delivery.status }}</dd>{% endif %}
-          {% if !delivery.outcome.is_empty() %}<dt>Keterangan</dt><dd>{{ delivery.outcome }}</dd>{% endif %}
-          {% if !delivery.next.is_empty() %}<dt>Percobaan berikutnya</dt><dd><time datetime="{{ delivery.next_iso }}">{{ delivery.next }}</time></dd>{% endif %}
-        </dl>
-        {% if delivery.retry %}
-        <div><button type="button" class="btn" data-variant="outline" data-size="sm" hx-post="{{ root }}/deliveries/{{ delivery.id }}/retry" hx-swap="none">Kirim ulang</button></div>
-        {% endif %}
+      <div class="code-block">
+        <header>
+          <span>Payload</span>
+          <div>
+            <button type="button" class="btn" data-variant="ghost" data-size="icon-xs" data-copy aria-label="Salin payload" title="Salin payload">
+              <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+              <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+            </button>
+          </div>
+        </header>
+        <pre class="scrollbar" tabindex="0" aria-label="Payload" data-wrap><code>{{ body }}</code></pre>
       </div>
-      {% endfor %}
-      <h3>Payload</h3>
-      <pre class="payload">{{ body }}</pre>
     </section>
     <footer>
-      <button type="button" class="btn" data-variant="destructive" hx-delete="{{ root }}/events/{{ row.id }}" hx-confirm="Hapus riwayat ini?" hx-swap="none">Hapus</button>
+      <button type="button" class="btn" data-variant="destructive" data-open-dialog="delete-event">Hapus</button>
       <button type="button" class="btn" data-variant="outline" data-close-dialog>Tutup</button>
+    </footer>
+    <button type="button" class="btn" data-variant="ghost" data-size="icon-sm" aria-label="Tutup dialog" data-close-dialog><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+  </div>
+</dialog>
+<dialog id="delete-event" class="alert-dialog" role="alertdialog" aria-labelledby="delete-event-title" aria-describedby="delete-event-description">
+  <div>
+    <header>
+      <figure><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></figure>
+      <h2 id="delete-event-title">Hapus riwayat ini?</h2>
+      <p id="delete-event-description">Notifikasi {{ row.reference }} dan catatan pengirimannya dihapus dari channel ini.</p>
+    </header>
+    <footer>
+      <button type="button" class="btn" data-variant="outline" data-close-dialog>Batal</button>
+      <button type="button" class="btn" data-variant="destructive" hx-delete="{{ root }}/events/{{ row.id }}" hx-swap="none">Hapus</button>
     </footer>
   </div>
 </dialog>

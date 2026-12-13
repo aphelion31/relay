@@ -20,21 +20,30 @@
     </div>
   </div>
   <div role="group" class="field">
-    <label for="status">Status pengiriman</label>
-    <select class="select" id="status" name="status">
-      <option value="">Semua status</option>
-      <option value="queued" {% if data.status == "queued" %}selected{% endif %}>Dalam antrean</option>
-      <option value="sending" {% if data.status == "sending" %}selected{% endif %}>Sedang dikirim</option>
-      <option value="succeeded" {% if data.status == "succeeded" %}selected{% endif %}>Terkirim</option>
-      <option value="failed" {% if data.status == "failed" %}selected{% endif %}>Gagal</option>
-      <option value="canceled" {% if data.status == "canceled" %}selected{% endif %}>Dibatalkan</option>
-    </select>
+    <label id="status-label" for="status-trigger">Status pengiriman</label>
+    <div id="status" class="select">
+      <button type="button" id="status-trigger" aria-labelledby="status-label status-trigger" aria-haspopup="listbox" aria-expanded="false" aria-controls="status-list">
+        <span>{{ data.status_label }}</span>
+        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+      </button>
+      <div id="status-popover" data-popover aria-hidden="true">
+        <div role="listbox" id="status-list" aria-orientation="vertical" aria-labelledby="status-label">
+          <div role="option" data-value=""{% if data.status.is_empty() %} aria-selected="true"{% endif %}>Semua status</div>
+          <div role="option" data-value="queued"{% if data.status == "queued" %} aria-selected="true"{% endif %}>Dalam antrean</div>
+          <div role="option" data-value="sending"{% if data.status == "sending" %} aria-selected="true"{% endif %}>Sedang dikirim</div>
+          <div role="option" data-value="succeeded"{% if data.status == "succeeded" %} aria-selected="true"{% endif %}>Terkirim</div>
+          <div role="option" data-value="failed"{% if data.status == "failed" %} aria-selected="true"{% endif %}>Gagal</div>
+          <div role="option" data-value="canceled"{% if data.status == "canceled" %} aria-selected="true"{% endif %}>Dibatalkan</div>
+        </div>
+      </div>
+      <input type="hidden" name="status" value="{{ data.status }}">
+    </div>
   </div>
   {% if data.profiles.len() > 1 %}
   <div role="group" class="field">
     <label for="profile">Profil</label>
     <div id="profile-combobox" class="combobox">
-      <input id="profile" type="text" role="combobox" value="{{ data.profile }}" placeholder="Semua profil" autocomplete="off" autocorrect="off" spellcheck="false" aria-autocomplete="list" aria-expanded="false" aria-controls="profile-list">
+      <input id="profile" type="text" role="combobox" value="{{ data.profile }}" placeholder="Semua profil" autocomplete="off" autocorrect="off" spellcheck="false" aria-autocomplete="list" aria-expanded="false" aria-controls="profile-list"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="combobox-trigger-icon"><path d="m6 9 6 6 6-6"/></svg>
       <div id="profile-popover" data-popover aria-hidden="true">
         <div role="listbox" id="profile-list" aria-orientation="vertical" data-empty="Tidak ada profil">
           <div role="option" data-value="">Semua profil</div>
@@ -51,9 +60,10 @@
 
 {% include "activity_table.html" %}
 
-<dialog id="delete-all" class="dialog" aria-labelledby="delete-all-title" aria-describedby="delete-all-description">
+<dialog id="delete-all" class="alert-dialog" role="alertdialog" aria-labelledby="delete-all-title" aria-describedby="delete-all-description">
   <div>
     <header>
+      <figure><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></figure>
       <h2 id="delete-all-title">Hapus riwayat?</h2>
       <p id="delete-all-description">Semua riwayat di channel ini dihapus. Pengiriman yang masih aktif tetap disimpan.</p>
     </header>

@@ -20,6 +20,7 @@ pub(crate) struct Choice {
 pub(crate) struct Shell {
     pub base: String,
     pub choices: Vec<Choice>,
+    pub channel_label: String,
     pub root: String,
     pub section: String,
     pub production: bool,
@@ -53,6 +54,7 @@ pub(crate) fn shell(relay: &Relay, channel: &Channel, section: &str) -> Shell {
     Shell {
         base: base(relay).to_owned(),
         choices,
+        channel_label: format!("{} {}", channel.provider().label(), channel.mode().label()),
         root,
         section: section.into(),
         production: channel.mode() == Mode::Production,

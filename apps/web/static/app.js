@@ -1,7 +1,7 @@
 // Purpose: Dashboard glue between HTMX responses and Basecoat components.
 // Caller: base.html, loaded after htmx and Basecoat.
-// Dependencies: htmx 2, Basecoat (toaster.toast, sidebar.toggle).
-// Main functions: toast and dialog events, copy, channel switch.
+// Dependencies: htmx 2, Basecoat (toaster.toast, sidebar.toggle, select change event).
+// Main functions: toast and dialog events, backdrop close, copy, channel switch.
 // Side effects: Opens and removes dialogs, writes to the clipboard, navigates.
 
 const toast = (message, variant) =>
@@ -31,8 +31,18 @@ document.addEventListener('close', (event) => {
 
 document.addEventListener('htmx:historyRestore', () => window.basecoat?.initAll({ force: true }));
 
+// The Basecoat select reports its choice in event.detail.value.
 document.addEventListener('change', (event) => {
-  if (event.target.matches('[data-channel-switch]')) window.location.assign(event.target.value);
+  const next = event.detail?.value;
+  if (event.target.matches?.('[data-channel-switch]') && next && next !== event.target.dataset.current) {
+    window.location.assign(next);
+  }
+});
+
+// A press that starts and ends on the backdrop closes a dialog. Alert dialogs wait for an answer.
+let backdropPress = null;
+document.addEventListener('pointerdown', (event) => {
+  backdropPress = event.target.matches?.('dialog.dialog') ? event.target : null;
 });
 
 document.addEventListener('click', async (event) => {
@@ -41,16 +51,18 @@ document.addEventListener('click', async (event) => {
 
   const close = event.target.closest('[data-close-dialog]');
   if (close) close.closest('dialog')?.close();
+  if (backdropPress && event.target === backdropPress) backdropPress.close();
+  backdropPress = null;
 
   event.target.closest('[data-remove-row]')?.closest('.header-row')?.remove();
 
   const toggle = event.target.closest('[data-sidebar-toggle]');
   if (toggle) document.getElementById(toggle.dataset.sidebarToggle)?.toggle();
 
-  const copy = event.target.closest('[data-copy]');
+  const copy = event.target.closest('[data-copy-from]');
   if (copy) {
     try {
-      await navigator.clipboard.writeText(document.querySelector(copy.dataset.copy).value);
+      await navigator.clipboard.writeText(document.querySelector(copy.dataset.copyFrom).value);
       toast('Disalin');
     } catch {
       toast('Tidak dapat menyalin', 'error');
