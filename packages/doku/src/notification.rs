@@ -1,3 +1,9 @@
+//! Purpose: DOKU SNAP notification protocol support.
+//! Caller: relay-server and DOKU protocol tests.
+//! Dependencies: DOKU SNAP cryptography and HTTP types.
+//! Main functions: Signature verification and token handling.
+//! Side effects: None.
+
 use crate::{bearer_token, unique_header};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use chrono::{DateTime, Utc};

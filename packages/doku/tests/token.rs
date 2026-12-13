@@ -1,3 +1,9 @@
+//! Purpose: Verify DOKU B2B token issuance and validation.
+//! Caller: cargo test -p relay-doku.
+//! Dependencies: relay-doku, RSA and HTTP types.
+//! Main functions: Token authority tests.
+//! Side effects: Generates test RSA keys.
+
 use base64::{Engine, engine::general_purpose::STANDARD};
 use chrono::Utc;
 use http::HeaderMap;

@@ -1,3 +1,9 @@
+//! Purpose: DOKU SNAP lib protocol support.
+//! Caller: relay-server and DOKU protocol tests.
+//! Dependencies: DOKU SNAP cryptography and HTTP types.
+//! Main functions: Signature verification and token handling.
+//! Side effects: None.
+
 mod notification;
 mod token;
 
