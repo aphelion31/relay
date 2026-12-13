@@ -1,2 +1,69 @@
-<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="htmx-config" content='{"includeIndicatorStyles":false}'><title>{% block title %}Relay{% endblock %}</title><link rel="stylesheet" href="/static/basecoat.min.css?v={{ shell.version }}"><link rel="stylesheet" href="/static/app.css?v={{ shell.version }}"><script defer src="/static/htmx.min.js?v={{ shell.version }}"></script><script defer src="/static/basecoat.min.js?v={{ shell.version }}"></script><script defer src="/static/app.js?v={{ shell.version }}"></script></head><body>
-<aside class="sidebar" id="sidebar"><nav aria-label="Navigasi utama"><header><strong class="brand">Relay</strong><label for="channel">Channel</label><select id="channel" class="select" data-channel-switch>{% for choice in shell.choices %}<option value="{{ choice.url }}" {% if choice.selected %}selected{% endif %}>{{ choice.label }}</option>{% endfor %}</select>{% if shell.production %}<span class="badge" data-variant="destructive">Production</span>{% else %}<span class="badge" data-variant="secondary">Sandbox</span>{% endif %}</header><section><ul><li><a href="{{ shell.root }}/activity" {% if shell.section == "activity" %}aria-current="page"{% endif %}>Aktivitas</a></li><li><a href="{{ shell.root }}/destinations" {% if shell.section == "destinations" %}aria-current="page"{% endif %}>Website tujuan</a></li><li><a href="{{ shell.root }}/integration" {% if shell.section == "integration" %}aria-current="page"{% endif %}>Integrasi</a></li></ul></section><footer><form method="post" action="/sign-out"><button class="btn" data-variant="outline">Keluar</button></form></footer></nav></aside><main><button class="btn mobile-toggle" data-variant="outline" data-sidebar-toggle="sidebar" aria-controls="sidebar">Menu</button><div class="page">{% block content %}{% endblock %}</div></main><ol id="toasts" class="toaster" role="list" aria-label="Notifikasi" aria-live="polite"></ol></body></html>
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="htmx-config" content='{"includeIndicatorStyles":false}'>
+  <title>{% block title %}Relay{% endblock %}</title>
+  <link rel="stylesheet" href="/static/basecoat.min.css?v={{ shell.version }}">
+  <link rel="stylesheet" href="/static/app.css?v={{ shell.version }}">
+  <script defer src="/static/htmx.min.js?v={{ shell.version }}"></script>
+  <script defer src="/static/basecoat.min.js?v={{ shell.version }}"></script>
+  <script defer src="/static/app.js?v={{ shell.version }}"></script>
+</head>
+<body>
+<aside id="sidebar" class="sidebar" data-side="left">
+  <nav aria-label="Navigasi utama">
+    <header>
+      <a class="brand" href="/">Relay</a>
+      <label class="label" for="channel">Channel</label>
+      <select id="channel" class="select" data-channel-switch>
+        {% for choice in shell.choices %}
+        <option value="{{ choice.url }}" {% if choice.selected %}selected{% endif %}>{{ choice.label }}</option>
+        {% endfor %}
+      </select>
+      {% if shell.production %}
+      <span class="badge" data-variant="destructive">Production</span>
+      {% else %}
+      <span class="badge" data-variant="secondary">Sandbox</span>
+      {% endif %}
+    </header>
+    <section class="scrollbar">
+      <div role="group" aria-label="Halaman">
+        <ul>
+          <li>
+            <a href="{{ shell.root }}/activity" {% if shell.section == "activity" %}aria-current="page"{% endif %}>
+              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></svg>
+              <span>Aktivitas</span>
+            </a>
+          </li>
+          <li>
+            <a href="{{ shell.root }}/destinations" {% if shell.section == "destinations" %}aria-current="page"{% endif %}>
+              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>
+              <span>Website tujuan</span>
+            </a>
+          </li>
+          <li>
+            <a href="{{ shell.root }}/integration" {% if shell.section == "integration" %}aria-current="page"{% endif %}>
+              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/></svg>
+              <span>Integrasi</span>
+            </a>
+          </li>
+        </ul>
+      </div>
+    </section>
+    <footer>
+      <form method="post" action="/sign-out">
+        <button class="btn" data-variant="outline">Keluar</button>
+      </form>
+    </footer>
+  </nav>
+</aside>
+<main>
+  <button type="button" class="btn mobile-toggle" data-variant="outline" data-sidebar-toggle="sidebar" aria-controls="sidebar">Menu</button>
+  <div class="page">{% block content %}{% endblock %}</div>
+</main>
+<div id="dialog-root"></div>
+<ol id="toasts" class="toaster" role="list" aria-label="Notifikasi"></ol>
+</body>
+</html>

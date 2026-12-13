@@ -1,17 +1,34 @@
 <div id="destinations-table" class="card-table">
   {% if destinations.is_empty() %}
-  <div class="empty"><h2>Belum ada website tujuan</h2><p>Tambahkan website untuk menerima notifikasi pembayaran</p></div>
+  <section class="empty">
+    <header>
+      <h2>Belum ada website tujuan</h2>
+      <p>Tambahkan website untuk menerima notifikasi pembayaran</p>
+    </header>
+  </section>
   {% else %}
   <div class="table-container">
     <table class="table">
-      <thead><tr><th>Nama</th><th>URL</th><th>Autentikasi</th><th>Status</th><th>Aksi</th></tr></thead>
+      <thead>
+        <tr>
+          <th>Nama</th>
+          <th>URL</th>
+          <th>Autentikasi</th>
+          <th>Status</th>
+          <th><span class="sr-only">Aksi</span></th>
+        </tr>
+      </thead>
       <tbody>
         {% for destination in destinations %}
         <tr>
-          <td>{{ destination.name }}</td><td class="mono">{{ destination.url }}</td>
-          <td>{% if destination.has_bearer %}<span class="badge" data-variant="secondary">Bearer</span>{% endif %} {% for name in destination.header_names %}<span class="badge" data-variant="outline">{{ name }}</span> {% endfor %}</td>
-          <td>{% if destination.active %}<span class="badge">Aktif</span>{% else %}<span class="badge" data-variant="secondary">Nonaktif</span>{% endif %}</td>
-          <td><button type="button" class="btn" data-variant="outline" hx-get="{{ root }}/destinations/{{ destination.id }}/edit" hx-target="#dialog-root" hx-swap="innerHTML">Edit</button></td>
+          <td>{{ destination.name }}</td>
+          <td class="mono">{{ destination.url }}</td>
+          <td>
+            {% if destination.has_bearer %}<span class="badge" data-variant="secondary">Bearer</span>{% endif %}
+            {% for name in destination.header_names %}<span class="badge" data-variant="outline">{{ name }}</span> {% endfor %}
+          </td>
+          <td>{% if destination.active %}<span class="badge state-succeeded" data-variant="secondary">Aktif</span>{% else %}<span class="badge" data-variant="secondary">Nonaktif</span>{% endif %}</td>
+          <td><button type="button" class="btn" data-variant="outline" data-size="sm" hx-get="{{ root }}/destinations/{{ destination.id }}/edit" hx-target="#dialog-root" hx-swap="innerHTML">Edit</button></td>
         </tr>
         {% endfor %}
       </tbody>

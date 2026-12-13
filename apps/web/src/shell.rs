@@ -1,7 +1,7 @@
 //! Purpose: Shared dashboard shell, channel selection and presentation helpers.
 //! Caller: Dashboard page handlers.
 //! Dependencies: relay-core, Askama, chrono.
-//! Main functions: shell, channel, home, toast.
+//! Main functions: shell, channel, home, notify.
 //! Side effects: None.
 
 use askama::Template;
@@ -32,7 +32,7 @@ pub(crate) fn shell(relay: &Relay, channel: &Channel, section: &str) -> Shell {
     let choices = relay
         .channels()
         .map(|c| Choice {
-            label: format!("{} · {}", c.provider().label(), c.mode().label()),
+            label: format!("{} {}", c.provider().label(), c.mode().label()),
             url: format!("/c/{}/{}/{}", c.provider().name(), c.mode().name(), section),
             selected: c.provider() == channel.provider() && c.mode() == channel.mode(),
         })
@@ -42,7 +42,7 @@ pub(crate) fn shell(relay: &Relay, channel: &Channel, section: &str) -> Shell {
         root,
         section: section.into(),
         production: channel.mode() == Mode::Production,
-        version: env!("CARGO_PKG_VERSION"),
+        version: crate::version(),
     }
 }
 #[derive(Template)]
@@ -52,7 +52,7 @@ struct NotFound {
 }
 pub(crate) fn not_found() -> Response {
     let mut r = crate::render(NotFound {
-        version: env!("CARGO_PKG_VERSION"),
+        version: crate::version(),
     });
     *r.status_mut() = StatusCode::NOT_FOUND;
     r
@@ -68,10 +68,14 @@ pub(crate) async fn home(State(relay): State<Relay>) -> Response {
         None => not_found(),
     }
 }
-#[allow(dead_code)]
-pub(crate) fn toast(response: &mut Response, message: &str) {
-    let value = serde_json::json!({"relayToast": {"message": message}}).to_string();
-    if let Ok(v) = HeaderValue::from_str(&value) {
+/// Ask the page to show a toast and fire the named client events (see app.js).
+/// `variant` is "success" or "error".
+pub(crate) fn notify(response: &mut Response, variant: &str, message: &str, events: &[&str]) {
+    let mut value = serde_json::json!({"relayToast": {"message": message, "variant": variant}});
+    for event in events {
+        value[*event] = true.into();
+    }
+    if let Ok(v) = HeaderValue::from_str(&value.to_string()) {
         response.headers_mut().insert("hx-trigger", v);
     }
 }

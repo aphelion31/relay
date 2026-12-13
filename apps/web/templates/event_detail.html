@@ -1,1 +1,45 @@
-<div><header><h2>Detail notifikasi</h2></header><section><dl class="details"><dt>Waktu</dt><dd><time datetime="{{ row.iso }}">{{ row.time }}</time></dd><dt>Profil</dt><dd>{{ row.profile }}</dd><dt>Referensi</dt><dd class="mono">{{ row.reference }}</dd><dt>ID eksternal</dt><dd class="mono">{{ row.external_id }}</dd><dt>Status pembayaran</dt><dd>{{ row.payment_status }}</dd><dt>Jumlah</dt><dd>{{ row.amount }}</dd><dt>Pelanggan</dt><dd>{{ row.customer }}</dd></dl><h3>Pengiriman</h3>{% for delivery in row.deliveries %}<div class="delivery"><strong>{{ delivery.name }}</strong><p>{{ delivery.state }} · {{ delivery.attempts }} percobaan</p><p>HTTP {{ delivery.status }}. {{ delivery.outcome }}</p><p>Berikutnya: {{ delivery.next }}</p>{% if delivery.retry %}<button class="btn" hx-post="{{ root }}/deliveries/{{ delivery.id }}/retry" hx-target="#activity-region" data-close-dialog>Kirim ulang</button>{% endif %}</div>{% endfor %}<h3>Payload</h3><pre>{{ body }}</pre></section><footer><button class="btn" data-variant="outline" data-close-dialog>Tutup</button></footer></div>
+<dialog class="dialog wide" data-autoshow aria-labelledby="event-title">
+  <div>
+    <header>
+      <h2 id="event-title">Detail notifikasi</h2>
+      <p class="mono">{{ row.reference }}</p>
+    </header>
+    <section class="stack">
+      <dl class="details">
+        <dt>Waktu</dt><dd><time datetime="{{ row.iso }}">{{ row.time }}</time></dd>
+        <dt>Profil</dt><dd>{{ row.profile }}</dd>
+        <dt>ID eksternal</dt><dd class="mono">{{ row.external_id }}</dd>
+        <dt>Status pembayaran</dt><dd>{{ row.payment_status }}</dd>
+        <dt>Jumlah</dt><dd>{{ row.amount }}</dd>
+        <dt>Pelanggan</dt><dd>{{ row.customer }}</dd>
+      </dl>
+      <h3>Pengiriman</h3>
+      {% if row.deliveries.is_empty() %}
+      <p class="hint">Tidak ada website tujuan aktif saat notifikasi ini diterima</p>
+      {% endif %}
+      {% for delivery in row.deliveries %}
+      <div class="delivery">
+        <div class="delivery-head">
+          <strong>{{ delivery.name }}</strong>
+          <span class="badge state-{{ delivery.code }}" data-variant="secondary">{{ delivery.state }}</span>
+        </div>
+        <dl class="details">
+          <dt>Percobaan</dt><dd>{{ delivery.attempts }}</dd>
+          {% if !delivery.status.is_empty() %}<dt>Respons terakhir</dt><dd>HTTP {{ delivery.status }}</dd>{% endif %}
+          {% if !delivery.outcome.is_empty() %}<dt>Keterangan</dt><dd>{{ delivery.outcome }}</dd>{% endif %}
+          {% if !delivery.next.is_empty() %}<dt>Percobaan berikutnya</dt><dd><time datetime="{{ delivery.next_iso }}">{{ delivery.next }}</time></dd>{% endif %}
+        </dl>
+        {% if delivery.retry %}
+        <div><button type="button" class="btn" data-variant="outline" data-size="sm" hx-post="{{ root }}/deliveries/{{ delivery.id }}/retry" hx-swap="none">Kirim ulang</button></div>
+        {% endif %}
+      </div>
+      {% endfor %}
+      <h3>Payload</h3>
+      <pre class="payload">{{ body }}</pre>
+    </section>
+    <footer>
+      <button type="button" class="btn" data-variant="destructive" hx-delete="{{ root }}/events/{{ row.id }}" hx-confirm="Hapus riwayat ini?" hx-swap="none">Hapus</button>
+      <button type="button" class="btn" data-variant="outline" data-close-dialog>Tutup</button>
+    </footer>
+  </div>
+</dialog>

@@ -1,17 +1,52 @@
 <dialog id="destination-dialog" class="dialog" data-autoshow aria-labelledby="destination-title" aria-describedby="destination-description">
   <div>
-    <header><h2 id="destination-title">{% if editing %}Edit website{% else %}Tambah website{% endif %}</h2><p id="destination-description">Atur tujuan pengiriman dan autentikasi</p></header>
+    <header>
+      <h2 id="destination-title">{% if editing %}Edit website{% else %}Tambah website{% endif %}</h2>
+      <p id="destination-description">Relay meneruskan notifikasi ke URL ini dengan kredensial di bawah</p>
+    </header>
     <section>
-      <form class="stack" {% if editing %}hx-put="{{ root }}/destinations/{{ id }}"{% else %}hx-post="{{ root }}/destinations"{% endif %} hx-target="#destinations-table" hx-swap="outerHTML">
-        {% if !error.is_empty() %}<p class="field-error" role="alert">{{ error }}</p>{% endif %}
-        <div class="field"><label class="label" for="destination-name">Nama</label><input class="input" id="destination-name" name="name" value="{{ name }}" required></div>
-        <div class="field"><label class="label" for="destination-url">URL HTTPS</label><input class="input" id="destination-url" name="url" type="url" value="{{ url }}" required></div>
-        <div role="group" class="field" data-orientation="horizontal"><input class="input" id="destination-active" type="checkbox" role="switch" name="active" {% if active %}checked{% endif %}><label for="destination-active">Aktif</label></div>
-        <div class="field"><label class="label" for="destination-bearer">Bearer Token</label><input class="input" id="destination-bearer" name="bearer_token" type="password" autocomplete="new-password">{% if editing %}<p>Kosongkan untuk mempertahankan token</p>{% endif %}</div>
-        {% if editing %}<div role="group" class="field" data-orientation="horizontal"><input class="input" id="clear-bearer" name="clear_bearer" type="checkbox"><label for="clear-bearer">Hapus Bearer Token</label></div>{% endif %}
-        <fieldset><legend>Custom header</legend><div id="destination-headers" class="stack">{% for row in rows %}{% include "destination_row.html" %}{% endfor %}</div><button type="button" class="btn" data-variant="outline" hx-get="{{ root }}/destinations/header" hx-target="#destination-headers" hx-swap="beforeend">Tambah header</button></fieldset>
-        <footer><button type="button" class="btn" data-variant="outline" data-dialog-close>Batal</button><button type="submit" class="btn">Simpan</button></footer>
+      <form id="destination-form" class="stack" {% if editing %}hx-put="{{ root }}/destinations/{{ id }}"{% else %}hx-post="{{ root }}/destinations"{% endif %} hx-target="#destinations-table" hx-swap="outerHTML">
+        {% if !error.is_empty() %}
+        <div class="alert" data-variant="destructive" role="alert">
+          <h2>{{ error }}</h2>
+        </div>
+        {% endif %}
+        <div role="group" class="field">
+          <label for="destination-name">Nama</label>
+          <input class="input" id="destination-name" name="name" value="{{ name }}" required>
+        </div>
+        <div role="group" class="field">
+          <label for="destination-url">URL HTTPS</label>
+          <input class="input mono" id="destination-url" name="url" type="url" value="{{ url }}" placeholder="https://" required>
+        </div>
+        <div role="group" class="field" data-orientation="horizontal">
+          <input class="input" id="destination-active" type="checkbox" role="switch" name="active" {% if active %}checked{% endif %}>
+          <label for="destination-active">Aktif</label>
+        </div>
+        <div role="group" class="field">
+          <label for="destination-bearer">Bearer Token</label>
+          <input class="input" id="destination-bearer" name="bearer_token" type="password" autocomplete="new-password">
+          {% if editing %}<p>Kosongkan untuk mempertahankan token tersimpan</p>{% endif %}
+        </div>
+        {% if editing %}
+        <div role="group" class="field" data-orientation="horizontal">
+          <input class="input" id="clear-bearer" name="clear_bearer" type="checkbox">
+          <label for="clear-bearer">Hapus Bearer Token</label>
+        </div>
+        {% endif %}
+        <fieldset class="fieldset">
+          <legend>Custom header</legend>
+          {% if editing %}<p>Kosongkan nilai untuk mempertahankan nilai tersimpan</p>{% endif %}
+          <div id="destination-headers" class="stack">
+            {% for row in rows %}{% include "destination_row.html" %}{% endfor %}
+          </div>
+          <div><button type="button" class="btn" data-variant="outline" data-size="sm" hx-get="{{ root }}/destinations/header" hx-target="#destination-headers" hx-swap="beforeend">Tambah header</button></div>
+        </fieldset>
       </form>
     </section>
+    <footer>
+      <button type="button" class="btn" data-variant="outline" data-close-dialog>Batal</button>
+      <button type="submit" class="btn" form="destination-form">Simpan</button>
+    </footer>
   </div>
 </dialog>

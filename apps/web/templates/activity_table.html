@@ -1,1 +1,62 @@
-<div id="activity-region" class="activity-region"><div class="table-container"><table class="table"><thead><tr><th>Waktu</th><th>Profil</th><th>Referensi</th><th>ID eksternal</th><th>Status pembayaran</th><th>Jumlah</th><th>Pelanggan</th><th>Pengiriman</th><th>Aksi</th></tr></thead><tbody>{% for row in data.rows %}<tr><td><time datetime="{{ row.iso }}">{{ row.time }}</time></td><td>{{ row.profile }}</td><td class="mono">{{ row.reference }}</td><td class="mono">{{ row.external_id }}</td><td>{{ row.payment_status }}</td><td>{{ row.amount }}</td><td>{{ row.customer }}</td><td>{% for delivery in row.deliveries %}<span class="badge delivery-{{ delivery.code }}" data-variant="secondary">{{ delivery.name }}: {{ delivery.state }}</span> {% endfor %}</td><td><div id="menu-{{ row.id }}" class="dropdown-menu"><button type="button" class="btn" data-variant="outline" id="trigger-{{ row.id }}" aria-haspopup="menu" aria-controls="items-{{ row.id }}" aria-expanded="false">Aksi</button><div data-popover aria-hidden="true"><div role="menu" id="items-{{ row.id }}" aria-labelledby="trigger-{{ row.id }}"><div role="menuitem" hx-get="{{ data.root }}/events/{{ row.id }}" hx-target="#event-content" data-open-dialog="event-dialog">Detail</div><div role="menuitem" hx-delete="{{ data.root }}/events/{{ row.id }}" hx-target="#activity-region" hx-confirm="Hapus riwayat ini?">Hapus</div></div></div></div></td></tr>{% endfor %}</tbody></table></div>{% if data.rows.is_empty() %}<div class="empty"><h2>Belum ada aktivitas</h2><p>Notifikasi pembayaran akan muncul di sini</p></div>{% endif %}<nav class="pagination" aria-label="Halaman aktivitas">{% if data.has_previous %}<button class="btn" data-variant="outline" hx-get="{{ data.root }}/activity?offset={{ data.previous }}" hx-include="#filters" hx-target="#activity-region" hx-push-url="true">Sebelumnya</button>{% endif %}{% if data.has_next %}<button class="btn" data-variant="outline" hx-get="{{ data.root }}/activity?offset={{ data.next }}" hx-include="#filters" hx-target="#activity-region" hx-push-url="true">Berikutnya</button>{% endif %}</nav></div>
+<div id="activity-region" class="card-table">
+  {% if data.rows.is_empty() %}
+  <section class="empty">
+    <header>
+      {% if data.search.is_empty() && data.status.is_empty() && data.profile.is_empty() %}
+      <h2>Belum ada aktivitas</h2>
+      <p>Notifikasi pembayaran akan muncul di sini</p>
+      {% else %}
+      <h2>Tidak ada aktivitas yang cocok</h2>
+      <p>Ubah kata kunci atau filter</p>
+      {% endif %}
+    </header>
+  </section>
+  {% else %}
+  <div class="table-container">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Waktu</th>
+          {% if data.profiles.len() > 1 %}<th>Profil</th>{% endif %}
+          <th>Referensi</th>
+          <th>Status pembayaran</th>
+          <th class="amount">Jumlah</th>
+          <th>Pelanggan</th>
+          <th>Pengiriman</th>
+          <th><span class="sr-only">Aksi</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in data.rows %}
+        <tr>
+          <td><time datetime="{{ row.iso }}">{{ row.time }}</time></td>
+          {% if data.profiles.len() > 1 %}<td>{{ row.profile }}</td>{% endif %}
+          <td class="mono">{{ row.reference }}</td>
+          <td>{{ row.payment_status }}</td>
+          <td class="amount">{{ row.amount }}</td>
+          <td>{{ row.customer }}</td>
+          <td>
+            {% for delivery in row.deliveries %}
+            <span class="badge state-{{ delivery.code }}" data-variant="secondary">{{ delivery.name }}: {{ delivery.state }}</span>
+            {% endfor %}
+          </td>
+          <td>
+            <button type="button" class="btn" data-variant="outline" data-size="sm" hx-get="{{ data.root }}/events/{{ row.id }}" hx-target="#dialog-root" hx-swap="innerHTML">Detail</button>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+  {% if data.has_previous || data.has_next %}
+  <nav class="pagination" aria-label="Halaman aktivitas">
+    {% if data.has_previous %}
+    <button type="button" class="btn" data-variant="outline" data-size="sm" hx-get="{{ data.root }}/activity?offset={{ data.previous }}" hx-include="#filters" hx-target="#activity-region" hx-swap="outerHTML" hx-push-url="true">Sebelumnya</button>
+    {% endif %}
+    {% if data.has_next %}
+    <button type="button" class="btn" data-variant="outline" data-size="sm" hx-get="{{ data.root }}/activity?offset={{ data.next }}" hx-include="#filters" hx-target="#activity-region" hx-swap="outerHTML" hx-push-url="true">Berikutnya</button>
+    {% endif %}
+  </nav>
+  {% endif %}
+</div>

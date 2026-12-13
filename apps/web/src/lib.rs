@@ -18,6 +18,10 @@ use axum::{
     routing::get,
 };
 use relay_core::Relay;
+use std::{
+    hash::{DefaultHasher, Hash, Hasher},
+    sync::LazyLock,
+};
 pub(crate) fn render(template: impl Template) -> Response {
     match template.render() {
         Ok(html) => Html(html).into_response(),
@@ -41,33 +45,54 @@ async fn security(request: Request, next: Next) -> Response {
     }
     response
 }
+/// Embedded static files: name, content type, content.
+const ASSETS: [(&str, &str, &str); 5] = [
+    (
+        "app.css",
+        "text/css; charset=utf-8",
+        include_str!("../static/app.css"),
+    ),
+    (
+        "app.js",
+        "text/javascript; charset=utf-8",
+        include_str!("../static/app.js"),
+    ),
+    (
+        "basecoat.min.css",
+        "text/css; charset=utf-8",
+        include_str!("../static/vendor/basecoat.min.css"),
+    ),
+    (
+        "basecoat.min.js",
+        "text/javascript; charset=utf-8",
+        include_str!("../static/vendor/basecoat.min.js"),
+    ),
+    (
+        "htmx.min.js",
+        "text/javascript; charset=utf-8",
+        include_str!("../static/vendor/htmx.min.js"),
+    ),
+];
+/// Cache key for asset URLs: a hash of the embedded files, so a rebuilt asset
+/// gets a new URL and the year-long immutable cache never serves a stale one.
+pub(crate) fn version() -> &'static str {
+    static VERSION: LazyLock<String> = LazyLock::new(|| {
+        let mut hasher = DefaultHasher::new();
+        ASSETS.hash(&mut hasher);
+        format!("{:016x}", hasher.finish())
+    });
+    &VERSION
+}
 async fn asset(path: axum::extract::Path<String>) -> Response {
-    let (content_type, content) = match path.0.as_str() {
-        "app.css" => ("text/css; charset=utf-8", include_str!("../static/app.css")),
-        "app.js" => (
-            "text/javascript; charset=utf-8",
-            include_str!("../static/app.js"),
-        ),
-        "basecoat.min.css" => (
-            "text/css; charset=utf-8",
-            include_str!("../static/vendor/basecoat.min.css"),
-        ),
-        "basecoat.min.js" => (
-            "text/javascript; charset=utf-8",
-            include_str!("../static/vendor/basecoat.min.js"),
-        ),
-        "htmx.min.js" => (
-            "text/javascript; charset=utf-8",
-            include_str!("../static/vendor/htmx.min.js"),
-        ),
-        _ => return axum::http::StatusCode::NOT_FOUND.into_response(),
+    let Some((_, content_type, content)) = ASSETS.iter().find(|(name, ..)| *name == path.0) else {
+        return axum::http::StatusCode::NOT_FOUND.into_response();
     };
     (
         [
-            (header::CONTENT_TYPE, content_type),
+            (header::CONTENT_TYPE, *content_type),
             (header::CACHE_CONTROL, "public, max-age=31536000, immutable"),
         ],
-        content,
+        *content,
     )
         .into_response()
 }

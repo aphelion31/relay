@@ -1,5 +1,5 @@
 <div class="header-row">
-  <label class="label">Nama header<input class="input" name="header_name" value="{{ row.name }}" required></label>
+  <label class="label">Nama header<input class="input mono" name="header_name" value="{{ row.name }}" required></label>
   <label class="label">Nilai header<input class="input" name="header_value" type="password" autocomplete="new-password"></label>
-  <button type="button" class="btn" data-variant="outline" hx-get="{{ root }}/destinations/header/remove" hx-target="closest .header-row" hx-swap="outerHTML">Hapus header</button>
+  <button type="button" class="btn" data-variant="outline" data-remove-row aria-label="Hapus header">Hapus</button>
 </div>

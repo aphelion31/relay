@@ -43,6 +43,7 @@ struct DeliveryView {
     status: String,
     outcome: String,
     next: String,
+    next_iso: String,
     retry: bool,
 }
 struct Data {
@@ -87,13 +88,14 @@ fn label(state: &str) -> &str {
 }
 fn outcome(value: &str) -> &str {
     match value {
-        "destination_blocked" => "Domain tidak mengarah ke alamat publik.",
-        "destination_disabled" => "Website dinonaktifkan.",
-        "lease_expired" => "Percobaan terhenti sebelum selesai.",
-        "invalid_credentials" => "Kredensial tidak dapat dibaca.",
-        "network_error" => "Koneksi ke website gagal.",
-        "timeout" => "Website tidak merespons tepat waktu.",
-        "http_error" => "Website menolak pengiriman.",
+        "delivered" => "Website menerima pengiriman",
+        "destination_blocked" => "Domain tidak mengarah ke alamat publik",
+        "destination_disabled" => "Website dinonaktifkan",
+        "lease_expired" => "Percobaan terhenti sebelum selesai",
+        "invalid_credentials" => "Kredensial tidak dapat dibaca",
+        "network_error" => "Koneksi ke website gagal",
+        "timeout" => "Website tidak merespons tepat waktu",
+        "http_error" => "Website menolak pengiriman",
         _ => value,
     }
 }
@@ -116,22 +118,20 @@ fn row(event: relay_core::Event) -> Row {
         deliveries: event
             .deliveries
             .into_iter()
-            .map(|d| DeliveryView {
-                id: d.id,
-                name: d.destination_name,
-                state: label(&d.state).into(),
-                code: d.state,
-                attempts: d.attempts,
-                status: d
-                    .last_status
-                    .map(|s| s.to_string())
-                    .unwrap_or_else(|| "-".into()),
-                outcome: d.outcome.as_deref().map(outcome).unwrap_or("-").into(),
-                next: d
-                    .next_attempt_at
-                    .map(|v| shell::time(v).0)
-                    .unwrap_or_else(|| "-".into()),
-                retry: d.can_retry,
+            .map(|d| {
+                let (next, next_iso) = d.next_attempt_at.map(shell::time).unwrap_or_default();
+                DeliveryView {
+                    id: d.id,
+                    name: d.destination_name,
+                    state: label(&d.state).into(),
+                    code: d.state,
+                    attempts: d.attempts,
+                    status: d.last_status.map(|s| s.to_string()).unwrap_or_default(),
+                    outcome: d.outcome.as_deref().map(outcome).unwrap_or_default().into(),
+                    next,
+                    next_iso,
+                    retry: d.can_retry,
+                }
             })
             .collect(),
     }
@@ -221,12 +221,17 @@ async fn detail(
         Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     }
 }
-async fn refresh(relay: &Relay, p: &str, m: &str, message: &str) -> Response {
-    let Some(data) = data(relay, p, m, Filters::default()).await else {
-        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
-    };
-    let mut response = crate::render(Table { data });
-    shell::toast(&mut response, message);
+/// Answer an action with a toast and let the filter form reload the table,
+/// so the current search and status filters survive the action.
+fn done(ok: bool, message: &str) -> Response {
+    let mut response = StatusCode::NO_CONTENT.into_response();
+    let variant = if ok { "success" } else { "error" };
+    shell::notify(
+        &mut response,
+        variant,
+        message,
+        &["refreshActivity", "closeDialog"],
+    );
     response
 }
 async fn retry(
@@ -237,19 +242,8 @@ async fn retry(
         return shell::not_found();
     };
     match c.store().retry(&id).await {
-        Ok(ok) => {
-            refresh(
-                &relay,
-                &p,
-                &m,
-                if ok {
-                    "Pengiriman dijadwalkan ulang"
-                } else {
-                    "Pengiriman tidak tersedia untuk dikirim ulang"
-                },
-            )
-            .await
-        }
+        Ok(true) => done(true, "Pengiriman dijadwalkan ulang"),
+        Ok(false) => done(false, "Pengiriman tidak tersedia untuk dikirim ulang"),
         Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     }
 }
@@ -261,19 +255,8 @@ async fn remove(
         return shell::not_found();
     };
     match c.store().delete_event(&id).await {
-        Ok(ok) => {
-            refresh(
-                &relay,
-                &p,
-                &m,
-                if ok {
-                    "Riwayat dihapus"
-                } else {
-                    "Riwayat aktif tidak dapat dihapus"
-                },
-            )
-            .await
-        }
+        Ok(true) => done(true, "Riwayat dihapus"),
+        Ok(false) => done(false, "Riwayat aktif tidak dapat dihapus"),
         Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     }
 }
@@ -282,7 +265,7 @@ async fn remove_all(State(relay): State<Relay>, Path((p, m)): Path<(String, Stri
         return shell::not_found();
     };
     match c.store().delete_events().await {
-        Ok(n) => refresh(&relay, &p, &m, &format!("{n} riwayat dihapus")).await,
+        Ok(n) => done(true, &format!("{n} riwayat dihapus")),
         Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     }
 }

@@ -29,14 +29,14 @@ pub(crate) struct Login {
 pub(crate) async fn sign_in_page() -> Response {
     crate::render(SignIn {
         error: false,
-        version: env!("CARGO_PKG_VERSION"),
+        version: crate::version(),
     })
 }
 pub(crate) async fn sign_in(State(relay): State<Relay>, Form(login): Form<Login>) -> Response {
     if !relay.is_admin(&login.token) {
         let mut res = crate::render(SignIn {
             error: true,
-            version: env!("CARGO_PKG_VERSION"),
+            version: crate::version(),
         });
         *res.status_mut() = StatusCode::UNAUTHORIZED;
         return res;

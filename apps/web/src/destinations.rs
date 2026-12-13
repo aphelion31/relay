@@ -46,7 +46,6 @@ struct Form {
 #[derive(Template)]
 #[template(path = "destination_row.html")]
 struct EmptyRow {
-    root: String,
     row: Row,
 }
 
@@ -122,19 +121,12 @@ async fn new_form(State(relay): State<Relay>, Path((p, m)): Path<(String, String
     })
 }
 async fn row(State(relay): State<Relay>, Path((p, m)): Path<(String, String)>) -> Response {
-    let Some(channel) = shell::channel(&relay, &p, &m) else {
-        return shell::not_found();
-    };
-    crate::render(EmptyRow {
-        root: shell::shell(&relay, channel, "destinations").root,
-        row: Row::default(),
-    })
-}
-async fn remove_row(State(relay): State<Relay>, Path((p, m)): Path<(String, String)>) -> Response {
     if shell::channel(&relay, &p, &m).is_none() {
         return shell::not_found();
     }
-    StatusCode::OK.into_response()
+    crate::render(EmptyRow {
+        row: Row::default(),
+    })
 }
 async fn save(
     relay: Relay,
@@ -196,7 +188,12 @@ async fn save(
         Ok(_) => {
             let mut response = table(channel, root).await;
             if response.status().is_success() {
-                response.headers_mut().insert("hx-trigger",HeaderValue::from_static(r#"{"closeDialog":true,"relayToast":{"message":"Website tersimpan","variant":"success"}}"#));
+                shell::notify(
+                    &mut response,
+                    "success",
+                    "Website tersimpan",
+                    &["closeDialog"],
+                );
             }
             response
         }
@@ -247,10 +244,6 @@ pub(crate) fn routes() -> Router<Relay> {
         .route("/c/{provider}/{mode}/destinations", get(page).post(create))
         .route("/c/{provider}/{mode}/destinations/new", get(new_form))
         .route("/c/{provider}/{mode}/destinations/header", get(row))
-        .route(
-            "/c/{provider}/{mode}/destinations/header/remove",
-            get(remove_row),
-        )
         .route("/c/{provider}/{mode}/destinations/{id}/edit", get(form))
         .route(
             "/c/{provider}/{mode}/destinations/{id}",
