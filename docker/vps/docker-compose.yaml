@@ -36,7 +36,17 @@ services:
             - traefik.http.routers.relay-webhook-router.entryPoints=websecure
             - traefik.http.routers.relay-webhook-router.tls=true
             - traefik.http.routers.relay-webhook-router.tls.certresolver=leResolver
+            - traefik.http.routers.relay-webhook-router.service=relay-webhook-service
             - traefik.http.services.relay-webhook-service.loadbalancer.server.port=20128
+            # A person who opens the bare domain is sent to the dashboard in Orbit.
+            - traefik.http.routers.relay-home-router.rule=Host(`relay.circleit.dev`) && Path(`/`)
+            - traefik.http.routers.relay-home-router.entryPoints=websecure
+            - traefik.http.routers.relay-home-router.tls=true
+            - traefik.http.routers.relay-home-router.tls.certresolver=leResolver
+            - traefik.http.routers.relay-home-router.middlewares=relay-home-redirect
+            - traefik.http.routers.relay-home-router.service=relay-webhook-service
+            - traefik.http.middlewares.relay-home-redirect.redirectregex.regex=.*
+            - traefik.http.middlewares.relay-home-redirect.redirectregex.replacement=https://orbit.circleit.dev/tools/relay/
         restart: unless-stopped
         mem_limit: 384m
         logging:
