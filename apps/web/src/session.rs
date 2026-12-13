@@ -28,7 +28,12 @@ struct SignIn {
 pub(crate) struct Login {
     token: String,
 }
-pub(crate) async fn sign_in_page(State(relay): State<Relay>) -> Response {
+pub(crate) async fn sign_in_page(State(relay): State<Relay>, request: Request) -> Response {
+    // Already signed in, or embedded behind a proxy that sends the admin bearer:
+    // the token form would be a dead end, so go to the dashboard.
+    if valid(&relay, &request) {
+        return Redirect::to(&format!("{}/", base(&relay))).into_response();
+    }
     crate::render(SignIn {
         error: false,
         base: base(&relay).to_owned(),
