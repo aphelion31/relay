@@ -116,6 +116,7 @@ cargo test --locked --workspace
 | `RELAY_DB_SCHEMA_PREFIX` | empty | Optional prefix for the channel schema names (`<prefix><provider>_<mode>`). Up to 32 lowercase letters, digits or underscores. |
 | `RELAY_BIND` | `127.0.0.1:3000` | Listen address. The Docker image sets `0.0.0.0:3000`. |
 | `RELAY_PUBLIC_URL` | `http://localhost:3000` | Public origin, optionally with a path prefix such as `https://orbit.circleit.dev/tools/relay`. No query, fragment or credentials. HTTPS is required when a production channel exists. |
+| `RELAY_WEBHOOK_URL` | same as `RELAY_PUBLIC_URL` | Optional base URL that providers send callbacks to, when the webhooks have their own domain such as `https://relay.circleit.dev`. Same rules as `RELAY_PUBLIC_URL`. |
 | `RELAY_CALLBACK_MAX_AGE_SECONDS` | `86400` | Largest accepted age of a DOKU callback timestamp (60 to 604800). |
 | `RELAY_TIMEOUT_SECONDS` | `10` | Timeout for DNS and each destination request (1 to 60). |
 | `RELAY_WORKERS_PER_CHANNEL` | `3` | Delivery workers per channel (1 to 12). |
@@ -142,6 +143,8 @@ cargo test --locked --workspace
 </div>
 
 `RELAY_PUBLIC_URL` may carry a path prefix when a reverse proxy serves Relay under one. The routes stay unprefixed, and the proxy strips the prefix before the request reaches Relay. Relay adds the prefix to every URL it generates: links, assets, redirects, the session cookie path and the path that DOKU signs. For example, with `RELAY_PUBLIC_URL=https://orbit.circleit.dev/tools/relay`, the DOKU signature covers `/tools/relay/webhooks/doku/...`.
+
+`RELAY_WEBHOOK_URL` gives the provider callbacks their own domain, so the proxy in front of the dashboard is no longer in the notification path. When it is set, the Integrasi page and the admin API show webhook URLs on that domain, and the DOKU signature path follows it instead of `RELAY_PUBLIC_URL`. A DOKU callback sent to the dashboard URL then fails its signature check; Midtrans does not sign the path, so both URLs keep working for it.
 
 The dashboard accepts the session cookie, or `Authorization: Bearer <RELAY_ADMIN_TOKEN>`. The Bearer form lets a proxy that has already checked the user pass the request through without a second sign-in.
 
