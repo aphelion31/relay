@@ -159,7 +159,7 @@ fn outgoing_request(
     }
     for (name, value) in channel.forward.headers(job, url.path(), &timestamp) {
         headers.insert(
-            HeaderName::from_static(name),
+            HeaderName::from_bytes(name.as_bytes())?,
             HeaderValue::from_str(&value)?,
         );
     }
