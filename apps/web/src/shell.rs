@@ -18,6 +18,7 @@ pub(crate) struct Choice {
     pub selected: bool,
 }
 pub(crate) struct Shell {
+    pub base: String,
     pub choices: Vec<Choice>,
     pub root: String,
     pub section: String,
@@ -27,17 +28,34 @@ pub(crate) struct Shell {
 pub(crate) fn channel<'a>(relay: &'a Relay, provider: &str, mode: &str) -> Option<&'a Channel> {
     relay.channel(Provider::parse(provider)?, Mode::parse(mode)?)
 }
+/// Path prefix the dashboard is served under, taken from RELAY_PUBLIC_URL:
+/// "/tools/relay" behind Orbit, "" at the root. Routes stay unprefixed (the
+/// proxy strips the prefix); only generated URLs and the cookie path carry it.
+pub(crate) fn base(relay: &Relay) -> &str {
+    let url = relay.settings().public_url.as_str();
+    let rest = url.split_once("://").map_or(url, |(_, rest)| rest);
+    rest.find('/')
+        .map_or("", |start| rest[start..].trim_end_matches('/'))
+}
+/// Dashboard root of one channel, for example "/tools/relay/c/doku/sandbox".
+pub(crate) fn root(relay: &Relay, provider: &str, mode: &str) -> String {
+    format!("{}/c/{provider}/{mode}", base(relay))
+}
 pub(crate) fn shell(relay: &Relay, channel: &Channel, section: &str) -> Shell {
-    let root = format!("/c/{}/{}", channel.provider().name(), channel.mode().name());
+    let root = root(relay, channel.provider().name(), channel.mode().name());
     let choices = relay
         .channels()
         .map(|c| Choice {
             label: format!("{} {}", c.provider().label(), c.mode().label()),
-            url: format!("/c/{}/{}/{}", c.provider().name(), c.mode().name(), section),
+            url: format!(
+                "{}/{section}",
+                self::root(relay, c.provider().name(), c.mode().name())
+            ),
             selected: c.provider() == channel.provider() && c.mode() == channel.mode(),
         })
         .collect();
     Shell {
+        base: base(relay).to_owned(),
         choices,
         root,
         section: section.into(),
@@ -48,10 +66,12 @@ pub(crate) fn shell(relay: &Relay, channel: &Channel, section: &str) -> Shell {
 #[derive(Template)]
 #[template(path = "not_found.html")]
 struct NotFound {
+    base: String,
     version: &'static str,
 }
-pub(crate) fn not_found() -> Response {
+pub(crate) fn not_found(relay: &Relay) -> Response {
     let mut r = crate::render(NotFound {
+        base: base(relay).to_owned(),
         version: crate::version(),
     });
     *r.status_mut() = StatusCode::NOT_FOUND;
@@ -60,12 +80,11 @@ pub(crate) fn not_found() -> Response {
 pub(crate) async fn home(State(relay): State<Relay>) -> Response {
     match relay.channels().next() {
         Some(c) => Redirect::to(&format!(
-            "/c/{}/{}/activity",
-            c.provider().name(),
-            c.mode().name()
+            "{}/activity",
+            root(&relay, c.provider().name(), c.mode().name())
         ))
         .into_response(),
-        None => not_found(),
+        None => not_found(&relay),
     }
 }
 /// Ask the page to show a toast and fire the named client events (see app.js).

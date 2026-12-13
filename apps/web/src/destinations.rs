@@ -61,7 +61,7 @@ async fn page(
     headers: HeaderMap,
 ) -> Response {
     let Some(channel) = shell::channel(&relay, &p, &m) else {
-        return shell::not_found();
+        return shell::not_found(&relay);
     };
     let shell = shell::shell(&relay, channel, "destinations");
     if headers.contains_key("hx-request") {
@@ -80,7 +80,7 @@ async fn form(
     Path((p, m, id)): Path<(String, String, String)>,
 ) -> Response {
     let Some(channel) = shell::channel(&relay, &p, &m) else {
-        return shell::not_found();
+        return shell::not_found(&relay);
     };
     let root = shell::shell(&relay, channel, "destinations").root;
     let destinations = match channel.store().destinations().await {
@@ -88,7 +88,7 @@ async fn form(
         Err(_) => return StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     };
     let Some(d) = destinations.into_iter().find(|d| d.id == id) else {
-        return shell::not_found();
+        return shell::not_found(&relay);
     };
     crate::render(Form {
         root,
@@ -107,7 +107,7 @@ async fn form(
 }
 async fn new_form(State(relay): State<Relay>, Path((p, m)): Path<(String, String)>) -> Response {
     let Some(channel) = shell::channel(&relay, &p, &m) else {
-        return shell::not_found();
+        return shell::not_found(&relay);
     };
     crate::render(Form {
         root: shell::shell(&relay, channel, "destinations").root,
@@ -122,7 +122,7 @@ async fn new_form(State(relay): State<Relay>, Path((p, m)): Path<(String, String
 }
 async fn row(State(relay): State<Relay>, Path((p, m)): Path<(String, String)>) -> Response {
     if shell::channel(&relay, &p, &m).is_none() {
-        return shell::not_found();
+        return shell::not_found(&relay);
     }
     crate::render(EmptyRow {
         row: Row::default(),
@@ -136,7 +136,7 @@ async fn save(
     pairs: Vec<(String, String)>,
 ) -> Response {
     let Some(channel) = shell::channel(&relay, &p, &m) else {
-        return shell::not_found();
+        return shell::not_found(&relay);
     };
     let root = shell::shell(&relay, channel, "destinations").root;
     let mut name = String::new();
@@ -215,7 +215,7 @@ async fn save(
                 .insert("hx-reswap", HeaderValue::from_static("innerHTML"));
             r
         }
-        Err(SaveError::Missing) => shell::not_found(),
+        Err(SaveError::Missing) => shell::not_found(&relay),
         Err(SaveError::Storage(_)) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     }
 }

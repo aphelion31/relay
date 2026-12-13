@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Tidak ditemukan | Relay</title>
-  <link rel="stylesheet" href="/static/basecoat.min.css?v={{ version }}">
-  <link rel="stylesheet" href="/static/app.css?v={{ version }}">
+  <link rel="stylesheet" href="{{ base }}/static/basecoat.min.css?v={{ version }}">
+  <link rel="stylesheet" href="{{ base }}/static/app.css?v={{ version }}">
 </head>
 <body>
 <main class="sign-in">
@@ -15,7 +15,7 @@
       <p>Alamat ini tidak ada atau channel belum dikonfigurasi</p>
     </header>
     <footer>
-      <a class="btn" data-variant="outline" href="/">Kembali ke Relay</a>
+      <a class="btn" data-variant="outline" href="{{ base }}/">Kembali ke Relay</a>
     </footer>
   </section>
 </main>

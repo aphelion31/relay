@@ -4,13 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Masuk | Relay</title>
-  <link rel="stylesheet" href="/static/basecoat.min.css?v={{ version }}">
-  <link rel="stylesheet" href="/static/app.css?v={{ version }}">
+  <link rel="stylesheet" href="{{ base }}/static/basecoat.min.css?v={{ version }}">
+  <link rel="stylesheet" href="{{ base }}/static/app.css?v={{ version }}">
 </head>
 <body>
 <main class="sign-in">
   <h1 class="brand">Relay</h1>
-  <form class="card" method="post" action="/sign-in">
+  <form class="card" method="post" action="{{ base }}/sign-in">
     <header>
       <h2>Masuk</h2>
       <p>Gunakan token admin untuk mengelola notifikasi pembayaran</p>

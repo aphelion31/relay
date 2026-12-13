@@ -1,9 +1,10 @@
 //! Purpose: Authenticate dashboard sessions and reject cross-origin mutations.
 //! Caller: Dashboard router and middleware.
-//! Dependencies: HMAC-SHA256, relay-core, Axum.
+//! Dependencies: HMAC-SHA256, relay-core, Axum, shell::base.
 //! Main functions: sign_in, sign_out, authenticate, csrf.
 //! Side effects: Sets and clears the session cookie.
 
+use crate::shell::base;
 use askama::Template;
 use axum::{
     extract::{Form, Request, State},
@@ -20,15 +21,17 @@ use sha2::Sha256;
 #[template(path = "sign_in.html")]
 struct SignIn {
     error: bool,
+    base: String,
     version: &'static str,
 }
 #[derive(Deserialize)]
 pub(crate) struct Login {
     token: String,
 }
-pub(crate) async fn sign_in_page() -> Response {
+pub(crate) async fn sign_in_page(State(relay): State<Relay>) -> Response {
     crate::render(SignIn {
         error: false,
+        base: base(&relay).to_owned(),
         version: crate::version(),
     })
 }
@@ -36,6 +39,7 @@ pub(crate) async fn sign_in(State(relay): State<Relay>, Form(login): Form<Login>
     if !relay.is_admin(&login.token) {
         let mut res = crate::render(SignIn {
             error: true,
+            base: base(&relay).to_owned(),
             version: crate::version(),
         });
         *res.status_mut() = StatusCode::UNAUTHORIZED;
@@ -51,24 +55,37 @@ pub(crate) async fn sign_in(State(relay): State<Relay>, Form(login): Form<Login>
         ""
     };
     let cookie = format!(
-        "relay_session={exp}.{}; HttpOnly; SameSite=Strict; Path=/; Max-Age=43200{secure}",
-        hex::encode(mac.finalize().into_bytes())
+        "relay_session={exp}.{}; HttpOnly; SameSite=Strict; Path={}/; Max-Age=43200{secure}",
+        hex::encode(mac.finalize().into_bytes()),
+        base(&relay)
     );
-    let mut response = Redirect::to("/").into_response();
+    let mut response = Redirect::to(&format!("{}/", base(&relay))).into_response();
     if let Ok(value) = HeaderValue::from_str(&cookie) {
         response.headers_mut().insert(header::SET_COOKIE, value);
     }
     response
 }
-pub(crate) async fn sign_out() -> Response {
-    let mut response = Redirect::to("/sign-in").into_response();
-    response.headers_mut().insert(
-        header::SET_COOKIE,
-        HeaderValue::from_static("relay_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0"),
-    );
+pub(crate) async fn sign_out(State(relay): State<Relay>) -> Response {
+    let base = base(&relay);
+    let mut response = Redirect::to(&format!("{base}/sign-in")).into_response();
+    let cookie = format!("relay_session=; HttpOnly; SameSite=Strict; Path={base}/; Max-Age=0");
+    if let Ok(value) = HeaderValue::from_str(&cookie) {
+        response.headers_mut().insert(header::SET_COOKIE, value);
+    }
     response
 }
+/// A request is authenticated by the session cookie, or by the admin token as
+/// a bearer credential. The bearer form is what the Orbit proxy sends after its
+/// own SuperAdmin check, so an embedded dashboard needs no second sign-in.
 fn valid(relay: &Relay, request: &Request) -> bool {
+    let bearer = request
+        .headers()
+        .get(header::AUTHORIZATION)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.strip_prefix("Bearer "));
+    if bearer.is_some_and(|token| relay.is_admin(token)) {
+        return true;
+    }
     let Some(value) = request
         .headers()
         .get(header::COOKIE)
@@ -105,10 +122,11 @@ pub(crate) async fn authenticate(
     next: Next,
 ) -> Response {
     if !valid(&relay, &request) {
+        let sign_in = format!("{}/sign-in", base(&relay));
         if request.headers().contains_key("hx-request") {
-            return (StatusCode::UNAUTHORIZED, [("hx-redirect", "/sign-in")]).into_response();
+            return (StatusCode::UNAUTHORIZED, [("hx-redirect", sign_in)]).into_response();
         }
-        return Redirect::to("/sign-in").into_response();
+        return Redirect::to(&sign_in).into_response();
     }
     next.run(request).await
 }
@@ -121,14 +139,12 @@ pub(crate) async fn csrf(State(relay): State<Relay>, request: Request, next: Nex
         let allowed = if let Some(site) = headers.get("sec-fetch-site") {
             site == "same-origin"
         } else {
+            // Older clients: the Origin must be the public origin. The Host header
+            // is not usable here because a reverse proxy may rewrite it.
             let origin = headers.get(header::ORIGIN).and_then(|v| v.to_str().ok());
-            let host = headers.get(header::HOST).and_then(|v| v.to_str().ok());
-            let scheme = if relay.settings().public_url.starts_with("https://") {
-                "https"
-            } else {
-                "http"
-            };
-            host.is_some_and(|host| origin == Some(format!("{scheme}://{host}").as_str()))
+            let public = relay.settings().public_url.as_str();
+            let public = public.strip_suffix(base(&relay)).unwrap_or(public);
+            origin == Some(public.trim_end_matches('/'))
         };
         if !allowed {
             return StatusCode::FORBIDDEN.into_response();

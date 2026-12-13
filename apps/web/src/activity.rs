@@ -157,7 +157,7 @@ async fn data(relay: &Relay, p: &str, m: &str, f: Filters) -> Option<Data> {
     let has_next = events.len() > PAGE_SIZE as usize;
     events.truncate(PAGE_SIZE as usize);
     Some(Data {
-        root: format!("/c/{p}/{m}"),
+        root: shell::root(relay, p, m),
         rows: events.into_iter().map(row).collect(),
         search,
         status,
@@ -176,7 +176,7 @@ async fn activity(
     headers: HeaderMap,
 ) -> Response {
     let Some(c) = shell::channel(&relay, &p, &m) else {
-        return shell::not_found();
+        return shell::not_found(&relay);
     };
     let Some(data) = data(&relay, &p, &m, f).await else {
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
@@ -198,7 +198,7 @@ async fn detail(
     Path((p, m, id)): Path<(String, String, String)>,
 ) -> Response {
     let Some(c) = shell::channel(&relay, &p, &m) else {
-        return shell::not_found();
+        return shell::not_found(&relay);
     };
     match c.store().event(&id).await {
         Ok(Some(event)) => {
@@ -212,12 +212,12 @@ async fn detail(
                 })
                 .unwrap_or_else(|| "Payload telah dihapus sesuai masa retensi".into());
             crate::render(Detail {
-                root: format!("/c/{p}/{m}"),
+                root: shell::root(&relay, &p, &m),
                 row: row(event.event),
                 body,
             })
         }
-        Ok(None) => shell::not_found(),
+        Ok(None) => shell::not_found(&relay),
         Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     }
 }
@@ -239,7 +239,7 @@ async fn retry(
     Path((p, m, id)): Path<(String, String, String)>,
 ) -> Response {
     let Some(c) = shell::channel(&relay, &p, &m) else {
-        return shell::not_found();
+        return shell::not_found(&relay);
     };
     match c.store().retry(&id).await {
         Ok(true) => done(true, "Pengiriman dijadwalkan ulang"),
@@ -252,7 +252,7 @@ async fn remove(
     Path((p, m, id)): Path<(String, String, String)>,
 ) -> Response {
     let Some(c) = shell::channel(&relay, &p, &m) else {
-        return shell::not_found();
+        return shell::not_found(&relay);
     };
     match c.store().delete_event(&id).await {
         Ok(true) => done(true, "Riwayat dihapus"),
@@ -262,7 +262,7 @@ async fn remove(
 }
 async fn remove_all(State(relay): State<Relay>, Path((p, m)): Path<(String, String)>) -> Response {
     let Some(c) = shell::channel(&relay, &p, &m) else {
-        return shell::not_found();
+        return shell::not_found(&relay);
     };
     match c.store().delete_events().await {
         Ok(n) => done(true, &format!("{n} riwayat dihapus")),

@@ -125,7 +125,7 @@ fn endpoints(relay: &Relay, channel: &Channel) -> Vec<Endpoint> {
 
 async fn page(State(relay): State<Relay>, Path((p, m)): Path<(String, String)>) -> Response {
     let Some(channel) = shell::channel(&relay, &p, &m) else {
-        return shell::not_found();
+        return shell::not_found(&relay);
     };
     crate::render(Page {
         shell: shell::shell(&relay, channel, "integration"),
