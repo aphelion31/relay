@@ -78,3 +78,5 @@ per channel. The dashboard is implemented as server-rendered pages in
 The path prefix in `RELAY_PUBLIC_URL` is implemented. Relay is embedded in
 Orbit under `/tools/relay/` since Orbit v2.14.0 and is live there. Browser-level
 verification of the dashboard is not part of the current test set.
+
+The authenticated Integrasi page serves a channel-specific OpenAPI 3.1 document at `/c/{provider}/{mode}/integration/openapi.json`. Its embedded Scalar reference loads a pinned jsDelivr asset with subresource integrity.

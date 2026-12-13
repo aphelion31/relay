@@ -34,7 +34,7 @@ pub(crate) fn render(template: impl Template) -> Response {
 async fn security(request: Request, next: Next) -> Response {
     let mut response = next.run(request).await;
     let headers = response.headers_mut();
-    headers.insert("content-security-policy", HeaderValue::from_static("default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"));
+    headers.entry("content-security-policy").or_insert(HeaderValue::from_static("default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"));
     headers.insert(
         "x-content-type-options",
         HeaderValue::from_static("nosniff"),
@@ -46,7 +46,12 @@ async fn security(request: Request, next: Next) -> Response {
     response
 }
 /// Embedded static files: name, content type, content.
-const ASSETS: [(&str, &str, &str); 7] = [
+const ASSETS: [(&str, &str, &str); 8] = [
+    (
+        "integration.js",
+        "text/javascript; charset=utf-8",
+        include_str!("../static/integration.js"),
+    ),
     (
         "app.css",
         "text/css; charset=utf-8",

@@ -205,7 +205,7 @@ Captured against a running relay with throwaway sandbox credentials.
   </tr>
   <tr>
     <td align="center"><a href="docs/screenshots/destination-form.png"><img src="docs/screenshots/destination-form.png" alt="Relay destination create and edit dialog" width="440" /></a><br>Destination form</td>
-    <td align="center"><a href="docs/screenshots/integration.png"><img src="docs/screenshots/integration.png" alt="Relay Integrasi page with webhook URLs and forwarded headers" width="440" /></a><br>Integrasi (<code>/c/{provider}/{mode}/integration</code>)</td>
+    <td align="center"><a href="docs/screenshots/integration.png"><img src="docs/screenshots/integration.png" alt="Relay Integrasi page with webhook URLs" width="440" /></a><br>Integrasi (<code>/c/{provider}/{mode}/integration</code>)</td>
   </tr>
 </table>
 
@@ -290,3 +290,5 @@ scripts/smoke.sh target/debug/relay   # starts a relay and checks webhooks, the 
 ## License &amp; Credits
 
 Relay is licensed under **MIT** (see [`LICENSE`](LICENSE)). The vendored Basecoat UI and HTMX files keep their own upstream licences. Their package metadata was not checked for this document, so no licence name is stated for them here.
+
+The Integrasi page embeds a pinned Scalar API reference and serves its channel-specific OpenAPI document at `/c/{provider}/{mode}/integration/openapi.json`. Both require dashboard authentication. The reference loads JavaScript from jsDelivr.

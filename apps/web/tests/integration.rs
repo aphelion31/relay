@@ -128,9 +128,8 @@ async fn midtrans_shows_its_headers_and_not_doku_headers() {
     let cookie = session_cookie();
     let (status, _, html) = get(relay, "/c/midtrans/sandbox/integration", Some(&cookie)).await;
     assert_eq!(status, StatusCode::OK);
-    assert!(html.contains("X-Midtrans-Order-Id"));
-    assert!(html.contains("X-Relay-Delivery-Id"));
-    assert!(!html.contains("X-DOKU-Profile"));
+    assert!(html.contains("id=\"scalar-reference\""));
+    assert!(html.contains("/c/midtrans/sandbox/integration/openapi.json"));
     assert!(html.contains(&format!("value=\"{PUBLIC}/webhooks/midtrans\"")));
 }
 
@@ -232,4 +231,21 @@ fn test_prefix(dir: &tempfile::TempDir) -> String {
             .map(|b| format!("{b:02x}"))
             .collect::<String>()
     )
+}
+
+#[tokio::test]
+async fn openapi_documents_channel_headers_and_auth() {
+    let dir = tempfile::tempdir().unwrap();
+    let relay = relay_with(&dir).await;
+    let cookie = session_cookie();
+    let path = "/c/midtrans/sandbox/integration/openapi.json";
+    let (status, _, body) = get(relay.clone(), path, Some(&cookie)).await;
+    assert_eq!(status, StatusCode::OK);
+    let spec: serde_json::Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(spec["openapi"], "3.1.0");
+    assert!(spec["webhooks"]["delivery"]["post"].is_object());
+    assert!(body.contains("X-Midtrans-Order-Id"));
+    assert!(body.contains("X-Relay-Delivery-Id"));
+    assert!(spec["paths"]["/webhooks/midtrans"]["post"].is_object());
+    assert_eq!(get(relay, path, None).await.0, StatusCode::SEE_OTHER);
 }
