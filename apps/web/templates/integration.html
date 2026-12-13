@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Integrasi · Relay{% endblock %}
+{% block content %}
+<header class="page-heading">
+    <h1>Integrasi</h1>
+    <p>Tempel URL berikut ke pengaturan webhook {{ provider }} untuk channel ini. Gunakan tombol Salin, lalu tempel di dashboard penyedia.</p>
+</header>
+
+<section aria-labelledby="endpoints-heading">
+    <h2 id="endpoints-heading">URL webhook</h2>
+    {% if endpoints.is_empty() %}
+    <p class="empty">Channel ini belum punya URL webhook.</p>
+    {% endif %}
+    {% for endpoint in endpoints %}
+    <div role="group" class="field">
+        <label for="{{ endpoint.id }}">{{ endpoint.label }}</label>
+        <input id="{{ endpoint.id }}" class="input mono" type="text" value="{{ endpoint.url }}" readonly>
+        <button type="button" class="btn" data-variant="outline" data-copy="#{{ endpoint.id }}">Salin</button>
+    </div>
+    {% endfor %}
+</section>
+
+<section aria-labelledby="headers-heading">
+    <h2 id="headers-heading">Header yang diterima website tujuan</h2>
+    <p>Setiap penerusan memakai metode POST dengan body JSON asli dari penyedia.</p>
+    <div class="table-container">
+        <table class="table">
+            <caption>Header yang dikirim relay ke setiap website tujuan</caption>
+            <thead>
+                <tr>
+                    <th>Header</th>
+                    <th>Keterangan</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in relay_headers %}
+                <tr>
+                    <td class="mono">{{ row.name }}</td>
+                    <td>{{ row.meaning }}</td>
+                </tr>
+                {% endfor %}
+                {% for row in provider_headers %}
+                <tr>
+                    <td class="mono">{{ row.name }}</td>
+                    <td>{{ row.meaning }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<section aria-labelledby="retry-heading">
+    <h2 id="retry-heading">Jadwal percobaan ulang</h2>
+    <p>Relay mencoba ulang pengiriman setelah 30 detik, 2 menit, dan 10 menit ketika terjadi galat jaringan, HTTP 408, 425, 429, atau 5xx. Total ada empat percobaan. Respons 4xx lainnya dianggap final. Pengiriman yang gagal permanen dapat dikirim ulang dari halaman Aktivitas.</p>
+    <p>Website tujuan sebaiknya menggunakan <span class="mono">X-Relay-Delivery-Id</span> sebagai kunci deduplikasi, karena nilainya tetap sama pada setiap percobaan ulang.</p>
+</section>
+{% endblock %}

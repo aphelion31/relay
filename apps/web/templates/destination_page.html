@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Website tujuan | Relay{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div><h1>Website tujuan</h1><p>Kelola tujuan pengiriman notifikasi</p></div>
+  <button type="button" class="btn" hx-get="{{ shell.root }}/destinations/new" hx-target="#dialog-root" hx-swap="innerHTML">Tambah website</button>
+</header>
+{% let root = shell.root %}
+{% include "destination_table.html" %}
+{% endblock %}
