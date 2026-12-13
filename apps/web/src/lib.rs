@@ -46,7 +46,7 @@ async fn security(request: Request, next: Next) -> Response {
     response
 }
 /// Embedded static files: name, content type, content.
-const ASSETS: [(&str, &str, &str); 5] = [
+const ASSETS: [(&str, &str, &str); 6] = [
     (
         "app.css",
         "text/css; charset=utf-8",
@@ -71,6 +71,11 @@ const ASSETS: [(&str, &str, &str); 5] = [
         "htmx.min.js",
         "text/javascript; charset=utf-8",
         include_str!("../static/vendor/htmx.min.js"),
+    ),
+    (
+        "relay-mark.svg",
+        "image/svg+xml; charset=utf-8",
+        include_str!("../static/relay-mark.svg"),
     ),
 ];
 /// Cache key for asset URLs: a hash of the embedded files, so a rebuilt asset
