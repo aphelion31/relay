@@ -28,6 +28,7 @@ struct Row {
     reference: String,
     external_id: String,
     payment_status: String,
+    payment_variant: &'static str,
     amount: String,
     customer: String,
     time: String,
@@ -97,6 +98,18 @@ fn variant(state: &str) -> &'static str {
         _ => "outline",
     }
 }
+/// Badge variant for a provider payment status (Midtrans transaction_status or
+/// DOKU's upper-case states): paid, waiting, refunded, failed, ended.
+fn payment_variant(status: &str) -> &'static str {
+    match status.to_ascii_lowercase().as_str() {
+        "settlement" | "capture" | "success" | "paid" => "success",
+        "pending" | "authorize" => "warning",
+        "refund" | "partial_refund" | "chargeback" | "partial_chargeback" => "info",
+        "deny" | "failure" | "failed" => "destructive",
+        "cancel" | "expire" | "expired" => "secondary",
+        _ => "outline",
+    }
+}
 fn outcome(value: &str) -> &str {
     match value {
         "delivered" => "Website menerima pengiriman",
@@ -117,6 +130,7 @@ fn row(event: relay_core::Event) -> Row {
         profile: event.profile,
         reference: event.reference,
         external_id: event.external_id,
+        payment_variant: payment_variant(event.payment_status.as_deref().unwrap_or_default()),
         payment_status: event.payment_status.unwrap_or_else(|| "-".into()),
         amount: event
             .amount
@@ -294,4 +308,24 @@ pub(crate) fn routes() -> Router<Relay> {
         )
         .route("/c/{provider}/{mode}/events", delete(remove_all))
         .route("/c/{provider}/{mode}/deliveries/{id}/retry", post(retry))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::payment_variant;
+
+    #[test]
+    fn payment_status_tones() {
+        for (status, tone) in [
+            ("settlement", "success"),
+            ("SUCCESS", "success"),
+            ("pending", "warning"),
+            ("refund", "info"),
+            ("deny", "destructive"),
+            ("expire", "secondary"),
+            ("", "outline"),
+        ] {
+            assert_eq!(payment_variant(status), tone, "{status}");
+        }
+    }
 }

@@ -32,7 +32,7 @@
           <td><time datetime="{{ row.iso }}">{{ row.time }}</time></td>
           {% if data.profiles.len() > 1 %}<td>{{ row.profile }}</td>{% endif %}
           <td class="mono">{{ row.reference }}</td>
-          <td>{{ row.payment_status }}</td>
+          <td><span class="badge" data-variant="{{ row.payment_variant }}">{{ row.payment_status }}</span></td>
           <td class="amount">{{ row.amount }}</td>
           <td>{{ row.customer }}</td>
           <td>

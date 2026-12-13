@@ -11,7 +11,7 @@
             <tr><th scope="row">Waktu</th><td><time datetime="{{ row.iso }}">{{ row.time }}</time></td></tr>
             <tr><th scope="row">Profil</th><td>{{ row.profile }}</td></tr>
             <tr><th scope="row">ID eksternal</th><td class="mono">{{ row.external_id }}</td></tr>
-            <tr><th scope="row">Status pembayaran</th><td>{{ row.payment_status }}</td></tr>
+            <tr><th scope="row">Status pembayaran</th><td><span class="badge" data-variant="{{ row.payment_variant }}">{{ row.payment_status }}</span></td></tr>
             <tr><th scope="row">Jumlah</th><td>{{ row.amount }}</td></tr>
             <tr><th scope="row">Pelanggan</th><td>{{ row.customer }}</td></tr>
           </tbody>
