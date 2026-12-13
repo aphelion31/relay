@@ -145,7 +145,7 @@ cargo test --locked --workspace
 
 The dashboard accepts the session cookie, or `Authorization: Bearer <RELAY_ADMIN_TOKEN>`. The Bearer form lets a proxy that has already checked the user pass the request through without a second sign-in.
 
-Planned embed in Orbit, following the Polaris pattern. **Status: design only, not yet live.**
+Embedded in Orbit since Orbit v2.14.0, following the Polaris pattern. **Status: live at `https://orbit.circleit.dev/tools/relay/`.** A Midtrans-format notification signed with the configured sandbox key was accepted through that URL and recorded; a forged one got 401. A callback sent by a real provider, and the DOKU path through Orbit, have not been verified.
 
 | Path under Orbit | Access | Note |
 | --- | --- | --- |

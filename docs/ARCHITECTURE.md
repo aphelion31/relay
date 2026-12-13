@@ -75,6 +75,6 @@ API exist in the repository. The storage layer is PostgreSQL, with one schema
 per channel. The dashboard is implemented as server-rendered pages in
 `apps/web`, and its per-page behaviour is described in the README.
 
-The path prefix in `RELAY_PUBLIC_URL` is implemented. The embed of Relay in
-Orbit under `/tools/relay/` is a design only and is not yet live. Browser-level
+The path prefix in `RELAY_PUBLIC_URL` is implemented. Relay is embedded in
+Orbit under `/tools/relay/` since Orbit v2.14.0 and is live there. Browser-level
 verification of the dashboard is not part of the current test set.
