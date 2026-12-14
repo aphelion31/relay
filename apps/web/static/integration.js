@@ -14,6 +14,9 @@
       forceDarkModeState: dark ? 'dark' : 'light',
       hideDarkModeToggle: true,
       hideClientButton: true,
+      // No Developer Tools bar or Ask AI: the page is a reference, not a playground.
+      showDeveloperTools: 'never',
+      agent: { disabled: true },
       withDefaultFonts: false,
       customCss: ':root { --scalar-color-accent: #65701F; }',
     };
