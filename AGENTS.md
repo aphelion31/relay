@@ -57,6 +57,35 @@ to `relay_core::Incoming` in `apps/server/src/routes/`.
 9. **Build and deploy rules.** Do not run release builds on the workstation. Build on the VPS in Docker with `bun run deploy:vps` ([`scripts/deploy-vps.sh`](scripts/deploy-vps.sh)), which caps `CARGO_BUILD_JOBS`, refuses to start when memory is short, keeps the previous binary at `/data/relay/relay.prev` and restarts the `docker/vps` stack, as described in [`docs/architectures/04.DEPLOY.md`](docs/architectures/04.DEPLOY.md).
 10. **Operations use the bun scripts.** `bun up`, `bun down`, `bun restart`, `bun logs` and `bun rollback` call `orc` on the VPS and `docker compose` elsewhere.
 
+## Current state (2026-12-14)
+
+Read this before picking work up in a new session.
+
+- **Branch:** everything is on `RLY-001/feat-unified-rust-relay`, committed locally and never pushed. The repo `aphelion31/relay` has no release or tag yet.
+- **Live:** the VPS runs build `c052146`, deployed with `sh scripts/deploy-vps.sh` (VPS-side Docker build, 4 jobs, about 5 to 16 minutes depending on VPS load). The dashboard is at `https://orbit.circleit.dev/tools/relay` (internal `relay:20128` behind Orbit). Provider webhooks arrive on `https://relay.circleit.dev`, where Traefik exposes only `/webhooks/` and `/health`.
+- **Shipped in the last builds:**
+  - Scalar API reference on the Integration page, in English (`d762bb1`, `bbaac30`, `c052146`)
+  - Orbit session bar (`9946ae5`)
+  - Sidebar collapse with Ctrl+B (`9b517d9`)
+  - Docs name the Midtrans key the Signature Secret Key (`c234bfb`)
+  - Coloured payment status badges (`9ce9ed1`)
+  - Mobile channel switch fix (`9cd2e75`)
+- **Midtrans:**
+  - The Midtrans dashboard Payment Notification URL is `https://relay.circleit.dev/webhooks/midtrans` in both modes. In Sandbox it is comma-joined after `https://staging-lobek.felinex.id/api/v1/payment/midtrans/webhook`, which still gets notifications straight from Midtrans.
+  - `MIDTRANS_{SANDBOX,PRODUCTION}_SERVER_KEY` on the VPS hold the real Signature Secret Keys.
+  - Midtrans Production has one destination, "Circle IT (cmpro)", which posts to `https://api.circleit.dev/api/payment/midtrans/notification`. Midtrans Sandbox has no destination, on purpose: it records only.
+  - Sandbox notifications from Midtrans are verified end to end since 2026-12-14 13:32 WIB, including other apps' `YKN-…` orders on the shared sandbox account.
+  - No real production payment has gone through yet.
+- **DOKU:** keys on the VPS are random placeholders, so no DOKU callback verifies yet.
+- **Open items:**
+  - Real production payment test, done by the owner.
+  - Rotate the production Midtrans Server Key. It leaked into a session log on 2026-12-13. This is a cmpro key only, Relay does not use it.
+  - Real DOKU keys and the Multimedika destination list.
+  - Decide on Relay's own Postgres versus keeping `orbit-postgres`.
+  - Make the repo private or keep the MIT licence, before the first push.
+  - Logo approval.
+  - Balance or statement feature: scope not decided.
+
 ## Commands
 
 ```bash
@@ -75,6 +104,8 @@ scripts/new-branch.sh feat-my-change                                       # cut
 
 ## Traps worth knowing
 
+- **Cloudflare Bot Fight Mode blocks Midtrans.** Midtrans posts from Alibaba Cloud Indonesia IPs (`147.139.*`, `149.129.*`, `8.215.*`). With Bot Fight Mode on, Cloudflare answered them with a Managed Challenge, which Midtrans reports as "Got response status: 403". Relay and Traefik never saw these requests. On the Free plan the mode cannot be skipped per path, so it is now off for the `circleit.dev` zone. A single rate limiting rule replaces it: 150 requests per 10 s per IP, block for 10 s, on `(not http.request.uri.path contains "/webhooks/")`. Check **Security > Events** for `relay.circleit.dev` first when a provider reports 403.
+- **Basecoat closes the mobile sidebar on any `a` or `button` press inside it.** Wrap controls that must keep it open, like the channel switcher, in `[data-keep-mobile-sidebar-open]`.
 - **Midtrans signs with two keys.** The production key is tried first. A notification that matches neither key returns 401 and is not stored.
 - **DOKU signatures cover the exact path.** The forwarded `x-signature` is computed for the destination path, so changing a destination URL changes the signature. The signed path is the prefix from `RELAY_PUBLIC_URL` followed by the path the relay receives, so changing the prefix changes the path DOKU must sign.
 - **The path prefix is in the URL, not in the routes.** Do not add the prefix to a route. Add it only where a URL is generated, a cookie path is set, or a DOKU signature is computed.
@@ -95,4 +126,7 @@ without AI co-author trailers (`<= 72` char subject). Both are enforced by
 Rust: `cargo fmt` with the default configuration (the repository has no
 `rustfmt.toml`). Keep UI copy in Indonesian and code in English. Dashboard
 assets are vendored under `apps/web/static/vendor` and compiled into the
-binary, with no inline scripts and no CDN requests.
+binary, with no inline scripts. The one CDN request is the Integration page's
+pinned Scalar bundle (`@scalar/api-reference@1.88.0` with SRI), allowed by a
+CSP set on that page only. The OpenAPI spec text in `apps/web/src/integration.rs`
+is English.
