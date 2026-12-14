@@ -29,7 +29,8 @@
         Relay
       </a>
       <span class="label" id="channel-label">Channel</span>
-      <div id="channel" class="select" data-channel-switch data-current="{{ shell.root }}/{{ shell.section }}">
+      {# data-keep-mobile-sidebar-open: Basecoat closes the mobile sidebar on any button press inside it, which hid the list before it opened. #}
+      <div id="channel" class="select" data-channel-switch data-keep-mobile-sidebar-open data-current="{{ shell.root }}/{{ shell.section }}">
         <button type="button" id="channel-trigger" aria-labelledby="channel-label channel-trigger" aria-haspopup="listbox" aria-expanded="false" aria-controls="channel-list">
           <span>{{ shell.channel_label }}</span>
           <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
