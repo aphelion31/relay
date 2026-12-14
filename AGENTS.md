@@ -73,7 +73,8 @@ Read this before picking work up in a new session.
 - **Midtrans:**
   - The Midtrans dashboard Payment Notification URL is `https://relay.circleit.dev/webhooks/midtrans` in both modes. In Sandbox it is comma-joined after `https://staging-lobek.felinex.id/api/v1/payment/midtrans/webhook`, which still gets notifications straight from Midtrans.
   - `MIDTRANS_{SANDBOX,PRODUCTION}_SERVER_KEY` on the VPS hold the real Signature Secret Keys.
-  - Midtrans Production has one destination, "Circle IT (cmpro)", which posts to `https://api.circleit.dev/api/payment/midtrans/notification`. Midtrans Sandbox has no destination, on purpose: it records only.
+  - Midtrans Production has two destinations, both with an `X-Notification-Source` header: "Circle IT (cmpro)" posts to `https://api.circleit.dev/api/v1/payment/midtrans/notification` (moved from `/api/...` on 2026-12-14 with cmpro v4.2.0) and "Yuk Nikahin" posts to `https://api.yuknikah.in/api/v1/payment/midtrans/notification`. Midtrans Sandbox has no destination, on purpose: it records only.
+  - Change a destination without the dashboard through the admin API: `PUT /api/midtrans/<mode>/destinations/<id>` with `name`, `url` and `active`. Omitted `bearerToken` and `headers` keep their stored values.
   - Sandbox notifications from Midtrans are verified end to end since 2026-12-14 13:32 WIB, including other apps' `YKN-…` orders on the shared sandbox account.
   - No real production payment has gone through yet.
 - **DOKU:** keys on the VPS are random placeholders, so no DOKU callback verifies yet.
