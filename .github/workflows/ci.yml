@@ -1,0 +1,53 @@
+# Purpose: CI for Relay: format, clippy with warnings denied, and the workspace tests.
+# Caller: GitHub Actions on push and pull_request to master and develop.
+# Dependencies: Rust stable toolchain, Swatinem/rust-cache.
+# Main functions: Format, lint, test, build and smoke-test the relay.
+# Side effects: None on the repository; uses the GitHub Actions cache.
+
+name: ci
+
+on:
+  push:
+    branches: [master, develop]
+  pull_request:
+    branches: [master, develop]
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: relay
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      RELAY_TEST_DATABASE_URL: postgres://postgres:relay@127.0.0.1:5432/postgres
+    steps:
+      - uses: actions/checkout@v6
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: Format
+        run: cargo fmt --all --check
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: Test
+        run: cargo test --workspace --locked
+      - name: Smoke
+        run: |
+          cargo build --locked -p relay-server
+          scripts/smoke.sh target/debug/relay

@@ -1,0 +1,401 @@
+/* hallmark: operations console, copperplate olive palette taken from the Relay mark, data-first shell */
+/* critique: Keep content dense and actions visibly scoped to the selected channel. */
+
+/* Theme. Basecoat reads these tokens; every colour and font below goes through them. */
+:root {
+  --background: #f5f4ea;
+  --foreground: #1f2410;
+  --card: #fbfaf3;
+  --card-foreground: var(--foreground);
+  --popover: #fdfcf7;
+  --popover-foreground: var(--foreground);
+  --primary: #65701f;
+  --primary-foreground: #fdfcf7;
+  --secondary: #e7e8d3;
+  --secondary-foreground: var(--foreground);
+  --muted: #ecebdc;
+  --muted-foreground: #5a6144;
+  --accent: #e2e5c9;
+  --accent-foreground: var(--foreground);
+  --destructive: #a63a22;
+  --border: #dbdcc6;
+  --input: #cdcfb4;
+  --ring: #7d8a2a;
+  --sidebar: #edecdf;
+  --sidebar-foreground: var(--foreground);
+  --sidebar-accent: #dfe2c5;
+  --sidebar-accent-foreground: var(--foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
+  --font-sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --radius: 0.5rem;
+  color-scheme: light;
+}
+
+/* Dark theme: the same olive ramp turned down to near-black, with the olive lifted so it still reads as the accent. */
+.dark {
+  --background: #14160d;
+  --foreground: #eceedd;
+  --card: #1b1e12;
+  --popover: #1f2315;
+  --primary: #b4c24f;
+  --primary-foreground: #161a08;
+  --secondary: #272b1a;
+  --muted: #22261a;
+  --muted-foreground: #a3a98a;
+  --accent: #2c311d;
+  --destructive: #f08b70;
+  --border: #2f3421;
+  --input: #3b4129;
+  --ring: #9aa83f;
+  --sidebar: #181b10;
+  --sidebar-accent: #272b1a;
+  color-scheme: dark;
+}
+
+html,
+body {
+  overflow-x: clip;
+}
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.brand:focus-visible,
+.page a:not(.btn):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.mono,
+pre {
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Shell */
+.sidebar header {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  padding: 16px;
+}
+
+.sidebar header .brand {
+  margin-bottom: 8px;
+}
+
+.sidebar header .select,
+.sidebar header .select > button {
+  width: 100%;
+}
+
+.sidebar footer {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 16px;
+}
+
+/* The toggle shows the theme it switches to. */
+.theme-toggle .sun,
+.dark .theme-toggle .moon {
+  display: none;
+}
+
+.dark .theme-toggle .sun {
+  display: block;
+}
+
+.page {
+  max-width: 1440px;
+  margin-inline: auto;
+  padding: 32px;
+}
+
+.sidebar-toggle {
+  margin: 16px 0 0 24px;
+}
+
+.sidebar-toggle + .page {
+  padding-top: 12px;
+}
+
+.page-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.page-heading h1 {
+  min-width: 0;
+  font-size: 1.5rem;
+  font-weight: 600;
+  line-height: 2rem;
+  overflow-wrap: break-word;
+}
+
+.page-heading p {
+  max-width: 64ch;
+  margin-top: 4px;
+  color: var(--muted-foreground);
+}
+
+.section {
+  display: grid;
+  gap: 12px;
+  margin-top: 32px;
+}
+
+.section > h2 {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.section > p {
+  max-width: 72ch;
+  color: var(--muted-foreground);
+}
+
+.steps {
+  display: grid;
+  gap: 8px;
+  max-width: 72ch;
+  margin: 0;
+  padding-inline-start: 20px;
+  list-style: decimal;
+}
+
+.steps a {
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.stack {
+  display: grid;
+  /* Scroll containers inside (tables, code) keep their height when the dialog body scrolls. */
+  grid-auto-rows: max-content;
+  gap: 16px;
+}
+
+/* Filters. Basecoat select and combobox fill their field. */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.toolbar .field {
+  flex: 0 1 200px;
+}
+
+.toolbar .search {
+  flex: 1 1 280px;
+}
+
+.toolbar .select,
+.toolbar .select > button,
+.toolbar .combobox {
+  width: 100%;
+}
+
+/* Tables. A table that fills a Basecoat card runs edge to edge; its colours are the theme tokens. */
+.card:has(> .table-container) {
+  gap: 0;
+  padding-block: 0;
+}
+
+.card > .table-container {
+  padding-inline: 0;
+}
+
+.card > .table-container :is(th, td):first-child {
+  padding-inline-start: 16px;
+}
+
+.card > .table-container :is(th, td):last-child {
+  padding-inline-end: 16px;
+}
+
+.card:has(> .table-container) > footer {
+  justify-content: flex-end;
+  padding: 8px 16px;
+  border-top: 1px solid var(--border);
+}
+
+.table thead tr,
+.table thead tr:hover {
+  background: var(--muted);
+}
+
+.table thead th {
+  color: var(--muted-foreground);
+}
+
+.table .amount {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.table .actions {
+  text-align: end;
+}
+
+/* Key and value rows, and cells that hold sentences, wrap. */
+.table[data-layout] td {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.table[data-layout="details"] th {
+  width: 11rem;
+  color: var(--muted-foreground);
+  font-weight: 400;
+}
+
+.badges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+/* The one badge tone Basecoat lacks, mixed from the theme primary like its destructive tone.
+   The text leans toward the foreground so it keeps 4.5:1 on the tint in both themes. */
+.badge[data-variant="success"] {
+  background: color-mix(in oklab, var(--primary) 14%, transparent);
+  color: color-mix(in oklab, var(--primary) 75%, var(--foreground));
+}
+
+/* Payment status tones: amber for waiting, blue for refunds, same mix as success. */
+.badge[data-variant="warning"] {
+  background: color-mix(in oklab, oklch(0.75 0.15 75) 18%, transparent);
+  color: color-mix(in oklab, oklch(0.55 0.13 65) 80%, var(--foreground));
+}
+
+.badge[data-variant="info"] {
+  background: color-mix(in oklab, oklch(0.62 0.14 250) 15%, transparent);
+  color: color-mix(in oklab, oklch(0.52 0.14 255) 80%, var(--foreground));
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Dialogs and forms */
+.dialog[data-width="wide"] > div {
+  max-width: 44rem;
+}
+
+.dialog section {
+  overflow: auto;
+}
+
+.dialog h3 {
+  font-weight: 600;
+}
+
+.hint {
+  color: var(--muted-foreground);
+}
+
+.item-group {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.code-block > pre {
+  max-height: 320px;
+}
+
+.header-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 12px;
+}
+
+.header-row .label {
+  display: grid;
+  gap: 8px;
+}
+
+/* Sign-in and not found */
+.sign-in {
+  display: grid;
+  place-content: center;
+  gap: 16px;
+  min-height: 100dvh;
+  padding: 24px;
+}
+
+.sign-in .card {
+  width: min(100vw - 48px, 380px);
+}
+
+@media (max-width: 767px) {
+  .sidebar-toggle {
+    margin: 16px 0 0 12px;
+  }
+
+  .page {
+    padding: 20px 16px;
+  }
+
+  .page-heading {
+    flex-wrap: wrap;
+  }
+
+  .header-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .toolbar .field {
+    flex: 1 1 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

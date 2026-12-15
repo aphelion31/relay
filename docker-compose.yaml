@@ -1,0 +1,83 @@
+# Purpose: Run Relay from source with its own PostgreSQL for local work and standalone hosts.
+# Caller: Operators (`bun up` or `docker compose up --build --detach` from the repository root).
+# Dependencies: docker/Dockerfile, .env (copied from .env.example).
+# Main functions: Services relay-axum and relay-postgres.
+# Side effects: Publishes port 3000 on 127.0.0.1 only; keeps PostgreSQL data in the relay-pgdata volume.
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: relay-postgres
+    restart: unless-stopped
+    init: true
+    mem_limit: 512m
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-relay}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}
+      POSTGRES_DB: ${POSTGRES_DB:-db_relay}
+    volumes:
+      - relay-pgdata:/var/lib/postgresql/data
+    networks:
+      - relay-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-relay} -d ${POSTGRES_DB:-db_relay}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  axum:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      args:
+        CARGO_BUILD_JOBS: ${CARGO_BUILD_JOBS:-}
+    image: relay-axum:${RELAY_VERSION:-0.1.0}
+    container_name: relay-axum
+    pull_policy: build
+    restart: unless-stopped
+    init: true
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    pids_limit: 256
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      RELAY_BIND: 0.0.0.0:3000
+      DATABASE_URL: postgres://${POSTGRES_USER:-relay}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}@postgres:5432/${POSTGRES_DB:-db_relay}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${RELAY_PORT:-3000}:3000"
+    networks:
+      - relay-network
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/health >/dev/null 2>&1 || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  relay-pgdata:
+
+networks:
+  relay-network:
+    driver: bridge

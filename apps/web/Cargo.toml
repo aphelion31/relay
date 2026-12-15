@@ -1,0 +1,29 @@
+# Purpose: Server-rendered dashboard: HTMX pages built from Basecoat components.
+# Caller: apps/server mounts relay_web::router at the origin root.
+# Dependencies: relay-core, askama templates, embedded static assets.
+# Main functions: router.
+# Side effects: None.
+[package]
+name = "relay-web"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+relay-core.workspace = true
+askama.workspace = true
+axum.workspace = true
+chrono.workspace = true
+hex.workspace = true
+hmac.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+subtle.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+tokio.workspace = true
+tower.workspace = true

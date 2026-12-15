@@ -1,0 +1,16 @@
+# Purpose: Run a prebuilt static Relay binary in a minimal Alpine image.
+# Caller: Release operators building on macOS for the Linux VPS.
+# Dependencies: Alpine, CA certificates and a prebuilt relay binary in the build context.
+# Main functions: Copy the release binary and configure the runtime.
+# Side effects: Exposes port 3000. State lives in PostgreSQL, the container writes nothing.
+FROM alpine:3
+RUN apk add --no-cache ca-certificates \
+ && adduser -S -D -u 1001 relay
+ARG RELAY_BINARY=relay
+COPY ${RELAY_BINARY} /usr/local/bin/relay
+USER relay
+ENV RELAY_BIND=0.0.0.0:3000
+EXPOSE 3000
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD wget -qO- http://127.0.0.1:3000/health || exit 1
+ENTRYPOINT ["/usr/local/bin/relay"]

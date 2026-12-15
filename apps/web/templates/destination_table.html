@@ -1,0 +1,40 @@
+<div id="destinations-table" class="card">
+  {% if destinations.is_empty() %}
+  <section class="empty">
+    <header>
+      <h2>Belum ada website tujuan</h2>
+      <p>Tambahkan website untuk menerima notifikasi pembayaran</p>
+    </header>
+  </section>
+  {% else %}
+  <div class="table-container">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Nama</th>
+          <th>URL</th>
+          <th>Autentikasi</th>
+          <th>Status</th>
+          <th><span class="sr-only">Aksi</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for destination in destinations %}
+        <tr>
+          <td>{{ destination.name }}</td>
+          <td class="mono">{{ destination.url }}</td>
+          <td>
+            <span class="badges">
+              {% if destination.has_bearer %}<span class="badge" data-variant="secondary">Bearer</span>{% endif %}
+              {% for name in destination.header_names %}<span class="badge" data-variant="outline">{{ name }}</span>{% endfor %}
+            </span>
+          </td>
+          <td>{% if destination.active %}<span class="badge" data-variant="success">Aktif</span>{% else %}<span class="badge" data-variant="outline">Nonaktif</span>{% endif %}</td>
+          <td class="actions"><button type="button" class="btn" data-variant="outline" data-size="sm" hx-get="{{ root }}/destinations/{{ destination.id }}/edit" hx-target="#dialog-root" hx-swap="innerHTML">Edit</button></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</div>

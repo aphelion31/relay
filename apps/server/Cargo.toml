@@ -1,0 +1,40 @@
+# Purpose: The relay binary: configuration, webhook routes, JSON admin API, dashboard mount.
+# Caller: Operators (cargo run -p relay-server), Docker image.
+# Dependencies: relay-core, relay-doku, relay-midtrans, relay-web.
+# Main functions: bin `relay`, lib `relay_server` (router, from_env) for integration tests.
+# Side effects: None.
+[package]
+name = "relay-server"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "relay"
+path = "src/main.rs"
+
+[dependencies]
+relay-core.workspace = true
+relay-doku.workspace = true
+relay-midtrans.workspace = true
+relay-web.workspace = true
+anyhow.workspace = true
+axum.workspace = true
+chrono.workspace = true
+dotenvy.workspace = true
+hex.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+[dev-dependencies]
+base64.workspace = true
+hmac.workspace = true
+rsa = { workspace = true, features = ["sha2"] }
+sha2.workspace = true
+tempfile.workspace = true
+tower.workspace = true

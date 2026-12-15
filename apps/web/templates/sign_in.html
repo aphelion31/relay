@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script src="{{ base }}/static/theme.js?v={{ version }}"></script>
+  <title>Masuk | Relay</title>
+  <link rel="icon" type="image/svg+xml" href="{{ base }}/static/relay-mark.svg?v={{ version }}">
+  <link rel="stylesheet" href="{{ base }}/static/basecoat.min.css?v={{ version }}">
+  <link rel="stylesheet" href="{{ base }}/static/app.css?v={{ version }}">
+</head>
+<body>
+<main class="sign-in">
+  <h1 class="brand">
+    <img src="{{ base }}/static/relay-mark.svg?v={{ version }}" alt="" width="28" height="28">
+    Relay
+  </h1>
+  <form class="card" method="post" action="{{ base }}/sign-in">
+    <header>
+      <h2>Masuk</h2>
+      <p>Gunakan token admin untuk mengelola notifikasi pembayaran</p>
+    </header>
+    <section class="stack">
+      {% if error %}
+      <div class="alert" data-variant="destructive" role="alert">
+        <h2>Token admin tidak valid</h2>
+      </div>
+      {% endif %}
+      <div role="group" class="field">
+        <label for="token">Token admin</label>
+        <input class="input" id="token" name="token" type="password" required autofocus autocomplete="current-password">
+      </div>
+    </section>
+    <footer>
+      <button class="btn" type="submit">Masuk</button>
+    </footer>
+  </form>
+</main>
+</body>
+</html>
