@@ -24,4 +24,4 @@ flows, deployment steps, and visual assets.
 ## Media & Brand
 
 - **Brand mark**: [`brand/relay-mark.svg`](brand/relay-mark.svg), the copperplate squircle logo in the Axiom team style: olive `#65701F` field, ivory `#F5EFE4`, ink `#0A0A0A`. One signal swings around a planet and leaves as three, one notification relayed to many destinations. The dashboard theme in `apps/web/static/app.css` takes its primary colour from it, and `apps/web/static/relay-mark.svg` is the same mark without the engraved texture, used as the favicon.
-- **Screenshots**: the README links to `docs/screenshots/` (`sign-in.png`, `activity.png`, `event-detail.png`, `destinations.png`, `destination-form.png`, `integration.png`). This folder is not in the repository yet, so those images show as broken until they are captured and added.
+- **Screenshots**: [`screenshots/`](screenshots) holds light and dark captures of Aktivitas, event detail, Website tujuan and Integrasi (`<page>-light.png` and `<page>-dark.png`), taken from the demo data described in the README. The demo video and its WebP preview are attached to the `readme-assets` release, not stored in the repository.
