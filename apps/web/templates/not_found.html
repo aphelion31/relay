@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script src="{{ base }}/static/theme.js?v={{ version }}"></script>
+  <title>Tidak ditemukan | Relay</title>
+  <link rel="stylesheet" href="{{ base }}/static/basecoat.min.css?v={{ version }}">
+  <link rel="stylesheet" href="{{ base }}/static/app.css?v={{ version }}">
+  {% if base.starts_with("/tools/") %}<script defer src="/api/v1/orbit/session-bar.js"></script>{% endif %}
+</head>
+<body>
+<main class="sign-in">
+  <section class="empty">
+    <header>
+      <h1>Halaman tidak ditemukan</h1>
+      <p>Alamat ini tidak ada atau channel belum dikonfigurasi</p>
+    </header>
+    <footer>
+      <a class="btn" data-variant="outline" href="{{ base }}/">Kembali ke Relay</a>
+    </footer>
+  </section>
+</main>
+</body>
+</html>

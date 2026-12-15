@@ -1,0 +1,27 @@
+# Purpose: DOKU SNAP protocol: notification signature checks and the B2B access-token authority.
+# Caller: apps/server (routes/doku.rs).
+# Dependencies: HMAC-SHA512, RSA, jsonwebtoken. No I/O.
+# Main functions: verify, sign_symmetric, TokenAuthority.
+# Side effects: None.
+[package]
+name = "relay-doku"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+base64.workspace = true
+chrono.workspace = true
+hex.workspace = true
+hmac.workspace = true
+http.workspace = true
+jsonwebtoken = { version = "10.4", features = ["rust_crypto"] }
+rsa.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+subtle.workspace = true
+
+[dev-dependencies]
+rsa = { workspace = true, features = ["sha2"] }

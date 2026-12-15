@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="htmx-config" content='{"includeIndicatorStyles":false}'>
+  <meta name="color-scheme" content="light dark">
+  <script src="{{ shell.base }}/static/theme.js?v={{ shell.version }}"></script>
+  <title>{% block title %}Relay{% endblock %}</title>
+  <link rel="icon" type="image/svg+xml" href="{{ shell.base }}/static/relay-mark.svg?v={{ shell.version }}">
+  <link rel="stylesheet" href="{{ shell.base }}/static/basecoat.min.css?v={{ shell.version }}">
+  <link rel="stylesheet" href="{{ shell.base }}/static/app.css?v={{ shell.version }}">
+  <script defer src="{{ shell.base }}/static/htmx.min.js?v={{ shell.version }}"></script>
+  <script defer src="{{ shell.base }}/static/basecoat.min.js?v={{ shell.version }}"></script>
+  <script defer src="{{ shell.base }}/static/app.js?v={{ shell.version }}"></script>
+  {% if shell.base.starts_with("/tools/") %}
+  {# Inside Orbit: the floating Orbit Hub button at the bottom right, as on the other tools. #}
+  <script defer src="/api/v1/orbit/session-bar.js"></script>
+  {% endif %}
+</head>
+<body>
+<aside id="sidebar" class="sidebar" data-side="left">
+  {# Inside the aside, not after it: Basecoat lays out main with `.sidebar + *`. #}
+  <script src="{{ shell.base }}/static/sidebar.js?v={{ shell.version }}"></script>
+  <nav aria-label="Navigasi utama">
+    <header>
+      <a class="brand" href="{{ shell.base }}/">
+        <img src="{{ shell.base }}/static/relay-mark.svg?v={{ shell.version }}" alt="" width="28" height="28">
+        Relay
+      </a>
+      <span class="label" id="channel-label">Channel</span>
+      {# data-keep-mobile-sidebar-open: Basecoat closes the mobile sidebar on any button press inside it, which hid the list before it opened. #}
+      <div id="channel" class="select" data-channel-switch data-keep-mobile-sidebar-open data-current="{{ shell.root }}/{{ shell.section }}">
+        <button type="button" id="channel-trigger" aria-labelledby="channel-label channel-trigger" aria-haspopup="listbox" aria-expanded="false" aria-controls="channel-list">
+          <span>{{ shell.channel_label }}</span>
+          <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <div id="channel-popover" data-popover aria-hidden="true">
+          <div role="listbox" id="channel-list" aria-orientation="vertical" aria-labelledby="channel-label">
+            {% for choice in shell.choices %}
+            <div role="option" data-value="{{ choice.url }}"{% if choice.selected %} aria-selected="true"{% endif %}>{{ choice.label }}</div>
+            {% endfor %}
+          </div>
+        </div>
+        <input type="hidden" value="{{ shell.root }}/{{ shell.section }}">
+      </div>
+      {% if shell.production %}
+      <span class="badge" data-variant="destructive">Production</span>
+      {% else %}
+      <span class="badge" data-variant="secondary">Sandbox</span>
+      {% endif %}
+    </header>
+    <section class="scrollbar">
+      <div role="group" aria-label="Halaman">
+        <ul>
+          <li>
+            <a href="{{ shell.root }}/activity" {% if shell.section == "activity" %}aria-current="page"{% endif %}>
+              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></svg>
+              <span>Aktivitas</span>
+            </a>
+          </li>
+          <li>
+            <a href="{{ shell.root }}/destinations" {% if shell.section == "destinations" %}aria-current="page"{% endif %}>
+              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>
+              <span>Website tujuan</span>
+            </a>
+          </li>
+          <li>
+            <a href="{{ shell.root }}/integration" {% if shell.section == "integration" %}aria-current="page"{% endif %}>
+              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/></svg>
+              <span>Integrasi</span>
+            </a>
+          </li>
+        </ul>
+      </div>
+    </section>
+    <footer>
+      <form method="post" action="{{ shell.base }}/sign-out">
+        <button class="btn" data-variant="outline">Keluar</button>
+      </form>
+      <button type="button" class="btn theme-toggle" data-variant="ghost" data-size="icon" data-theme-toggle aria-pressed="false" aria-label="Mode gelap" title="Mode gelap">
+        <svg class="moon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+        <svg class="sun" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+      </button>
+    </footer>
+  </nav>
+</aside>
+<main>
+  <button type="button" class="btn sidebar-toggle" data-variant="ghost" data-size="icon" data-sidebar-toggle="sidebar" aria-controls="sidebar" aria-label="Tampilkan atau sembunyikan menu" title="Menu (Ctrl+B)">
+    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></svg>
+  </button>
+  <div class="page">{% block content %}{% endblock %}</div>
+</main>
+<div id="dialog-root"></div>
+<ol id="toasts" class="toaster" role="list" aria-label="Notifikasi"></ol>
+</body>
+</html>

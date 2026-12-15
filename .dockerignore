@@ -1,0 +1,16 @@
+# Purpose: Keep secrets, local data and build output out of the Docker build context.
+# Caller: docker build and docker compose (build context is the repository root).
+# Dependencies: docker/Dockerfile copies apps/ and packages/ only.
+# Main functions: Context exclusion list.
+# Side effects: None.
+.git
+.github
+.env
+.env.*
+!.env.example
+target
+data
+*.pem
+*.log
+docs
+scripts

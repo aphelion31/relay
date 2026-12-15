@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Integrasi | Relay{% endblock %}
+{% block content %}
+<header class="page-heading">
+  <div>
+    <h1>Integrasi</h1>
+    <p>Relay menerima notifikasi pembayaran {{ provider }}, memeriksa tanda tangannya, lalu meneruskannya ke website Anda</p>
+  </div>
+</header>
+
+<section class="section" aria-labelledby="steps-heading">
+  <h2 id="steps-heading">Cara pakai</h2>
+  <ol class="steps">
+    <li>Salin URL webhook di bawah, lalu tempel sebagai URL notifikasi pembayaran di dashboard {{ provider }}. URL ini sudah tersedia, tidak perlu dibuat.</li>
+    <li>Buka <a href="{{ shell.root }}/destinations">Website tujuan</a> dan pilih Tambah website, lalu isi alamat endpoint di website Anda yang menerima notifikasi.</li>
+    <li>Setiap notifikasi yang lolos verifikasi diteruskan ke semua website tujuan yang aktif. Hasil pengirimannya terlihat di <a href="{{ shell.root }}/activity">Aktivitas</a>.</li>
+  </ol>
+</section>
+
+<section class="section" aria-labelledby="endpoints-heading">
+  <h2 id="endpoints-heading">URL webhook</h2>
+  {% if endpoints.is_empty() %}
+  <p>Channel ini belum punya URL webhook</p>
+  {% endif %}
+  {% for endpoint in endpoints %}
+  <div role="group" class="field">
+    <label for="{{ endpoint.id }}">{{ endpoint.label }}</label>
+    <div class="input-group">
+      <input id="{{ endpoint.id }}" class="mono" type="text" value="{{ endpoint.url }}" readonly>
+      <button type="button" class="btn" data-variant="ghost" data-size="sm" data-align="end" data-copy-from="#{{ endpoint.id }}">Salin</button>
+    </div>
+  </div>
+  {% endfor %}
+</section>
+
+<section class="section" aria-labelledby="reference-heading">
+  <h2 id="reference-heading">Referensi API</h2>
+  <div id="scalar-reference" data-url="{{ shell.root }}/integration/openapi.json"></div>
+  <noscript>Aktifkan JavaScript untuk melihat referensi API. <a href="{{ shell.root }}/integration/openapi.json">Unduh OpenAPI JSON</a>.</noscript>
+</section>
+<script defer src="https://cdn.jsdelivr.net/npm/@scalar/api-reference@1.88.0/dist/browser/standalone.js" integrity="sha384-EqxZbpc6fWzLoOtNJjm24j61zNQ6Rx5036TDFn84mI+ScgpUOYBghjuYMGddOviy" crossorigin="anonymous"></script>
+<script defer src="{{ shell.base }}/static/integration.js?v={{ shell.version }}"></script>
+{% endblock %}

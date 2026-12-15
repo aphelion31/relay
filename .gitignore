@@ -1,0 +1,10 @@
+.DS_Store
+target/
+data/
+.env
+.env.*
+!.env.example
+*.pem
+*.sqlite3
+*.sqlite3-*
+*.log
