@@ -1,7 +1,7 @@
 #!/bin/sh
-# Purpose: Build the Relay binary on the VPS in Docker and swap it into the running stack.
+# Purpose: Build the Relay binary on the VPS with Kiri Forge and swap it into the running stack.
 # Caller: Operators on a workstation, `bun run deploy:vps` or `sh scripts/deploy-vps.sh [git-ref]`.
-# Dependencies: git, ssh access to the VPS, Docker with BuildKit and bun on the VPS.
+# Dependencies: git, ssh access to the VPS, Docker, Kiri Forge (kfg) and bun on the VPS.
 # Main functions: Ship a source archive, guard on free memory, build, keep the previous binary, restart, health check.
 # Side effects: Replaces /data/relay/relay on the VPS (previous copy at relay.prev) and restarts the relay container.
 set -eu
@@ -38,7 +38,7 @@ echo "building with $jobs jobs (${free_mb} MB available)"
 
 cd "$build/src"
 rm -rf "$build/out"
-DOCKER_BUILDKIT=1 docker build --quiet --file docker/Dockerfile --target binary \
+nice -n 10 kfg build --standalone --quiet --file docker/Dockerfile --target binary \
   --build-arg "CARGO_BUILD_JOBS=$jobs" --output "type=local,dest=$build/out" . >/dev/null
 test -s "$build/out/relay"
 
