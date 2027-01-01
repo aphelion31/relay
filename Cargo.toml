@@ -12,7 +12,7 @@ version = "0.1.0"
 edition = "2024"
 license = "MIT"
 publish = false
-repository = "https://github.com/aphelion31/relay"
+repository = "https://github.com/aphelionhq/relay"
 
 [workspace.dependencies]
 relay-core = { path = "packages/core" }
