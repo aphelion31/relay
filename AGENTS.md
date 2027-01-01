@@ -61,7 +61,7 @@ to `relay_core::Incoming` in `apps/server/src/routes/`.
 
 Read this before picking work up in a new session.
 
-- **Branch:** everything is on `RLY-001/feat-unified-rust-relay`, committed locally and never pushed. The repo `aphelion31/relay` has no release or tag yet.
+- **Branch:** everything is on `RLY-001/feat-unified-rust-relay`, committed locally and never pushed. The repo `aphelionhq/relay` has no release or tag yet.
 - **Live:** the VPS runs build `c052146`, deployed with `sh scripts/deploy-vps.sh` (VPS-side Docker build, 4 jobs, about 5 to 16 minutes depending on VPS load). The dashboard is at `https://orbit.circleit.dev/tools/relay` (internal `relay:20128` behind Orbit). Provider webhooks arrive on `https://relay.circleit.dev`, where Traefik exposes only `/webhooks/` and `/health`.
 - **Shipped in the last builds:**
   - Scalar API reference on the Integration page, in English (`d762bb1`, `bbaac30`, `c052146`)

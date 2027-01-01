@@ -10,9 +10,9 @@
 </p>
 
 <p>
-  <a href="https://github.com/aphelion31/relay/actions/workflows/ci.yml"><img src="https://github.com/aphelion31/relay/actions/workflows/ci.yml/badge.svg?branch=develop" alt="CI"></a>
-  <a href="https://github.com/aphelion31/relay/releases/latest"><img src="https://img.shields.io/github/v/release/aphelion31/relay?style=flat-square&amp;logo=github" alt="Release"></a>
-  <a href="https://github.com/aphelion31/relay/commits/develop"><img src="https://img.shields.io/github/last-commit/aphelion31/relay/develop?style=flat-square&amp;logo=github" alt="Last Commit"></a>
+  <a href="https://github.com/aphelionhq/relay/actions/workflows/ci.yml"><img src="https://github.com/aphelionhq/relay/actions/workflows/ci.yml/badge.svg?branch=develop" alt="CI"></a>
+  <a href="https://github.com/aphelionhq/relay/releases/latest"><img src="https://img.shields.io/github/v/release/aphelionhq/relay?style=flat-square&amp;logo=github" alt="Release"></a>
+  <a href="https://github.com/aphelionhq/relay/commits/develop"><img src="https://img.shields.io/github/last-commit/aphelionhq/relay/develop?style=flat-square&amp;logo=github" alt="Last Commit"></a>
   <a href="Cargo.toml"><img src="https://img.shields.io/badge/backend-Rust%20(Axum%20%2B%20Tokio)-orange?style=flat-square&amp;logo=rust" alt="Rust"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-lightgrey?style=flat-square" alt="License"></a>
 </p>
@@ -21,8 +21,8 @@
 
 <div align="center">
 
-  <a href="https://github.com/aphelion31/relay/releases/download/readme-assets/relay-demo.mp4">
-    <img src="https://github.com/aphelion31/relay/releases/download/readme-assets/relay-demo.webp" alt="Relay demo: Aktivitas, event detail, Website tujuan, Integrasi and dark mode" width="900">
+  <a href="https://github.com/aphelionhq/relay/releases/download/readme-assets/relay-demo.mp4">
+    <img src="https://github.com/aphelionhq/relay/releases/download/readme-assets/relay-demo.webp" alt="Relay demo: Aktivitas, event detail, Website tujuan, Integrasi and dark mode" width="900">
   </a>
 
   <p><em>Relay demo with fake data, about 17 seconds. Click the preview to watch the full 1280×800 MP4.</em></p>
